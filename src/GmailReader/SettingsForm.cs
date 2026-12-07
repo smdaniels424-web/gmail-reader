@@ -13,7 +13,7 @@ public sealed class SettingsForm : Form
     readonly List<LinkedAccount> accounts = AccountStore.Load();
     readonly AppSettings settings = AppSettings.Current;
     readonly ListBox list;
-    readonly CheckBox primaryOnly;
+    readonly CheckBox wholeInbox;
     readonly TextBox downloadFolder;
     bool busy;
     bool updatingCheckBox;
@@ -50,9 +50,9 @@ public sealed class SettingsForm : Form
         AddButton(buttons, "Move do&wn", () => MoveAccount(1));
         Add(buttons);
 
-        primaryOnly = new CheckBox { AutoSize = true, Text = "Show only Gmail's &Primary tab for this account (hides Updates, Promotions, Social and Forums)" };
-        primaryOnly.CheckedChanged += (_, _) => PrimaryOnlyChanged();
-        Add(primaryOnly);
+        wholeInbox = new CheckBox { AutoSize = true, Text = "Show this account's &whole inbox, including Promotions, Social and Updates (normally just Primary)" };
+        wholeInbox.CheckedChanged += (_, _) => WholeInboxChanged();
+        Add(wholeInbox);
 
         // Downloads
         Add(new Label { Text = "Download attachments to", AutoSize = true, Padding = new Padding(0, 12, 0, 0) });
@@ -129,20 +129,20 @@ public sealed class SettingsForm : Form
     }
 
     static string AccountText(LinkedAccount a, int index) =>
-        $"{a.Name}, {a.Email}, Control+{index + 1}, {(a.PrimaryOnly ? "Primary tab only" : "whole inbox")}";
+        $"{a.Name}, {a.Email}, Control+{index + 1}, {(a.WholeInbox ? "whole inbox" : "Primary")}";
 
     void UpdateAccountCheckBox()
     {
         updatingCheckBox = true;
-        primaryOnly.Enabled = Selected is not null;
-        primaryOnly.Checked = Selected?.PrimaryOnly ?? false;
+        wholeInbox.Enabled = Selected is not null;
+        wholeInbox.Checked = Selected?.WholeInbox ?? false;
         updatingCheckBox = false;
     }
 
-    void PrimaryOnlyChanged()
+    void WholeInboxChanged()
     {
         if (updatingCheckBox || Selected is not { } account) return;
-        account.PrimaryOnly = primaryOnly.Checked;
+        account.WholeInbox = wholeInbox.Checked;
         int index = list.SelectedIndex;
         AccountStore.Save(accounts);
         AccountsChanged = true;

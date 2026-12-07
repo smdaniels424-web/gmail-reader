@@ -24,8 +24,9 @@ public sealed class GmailAccount
         PeopleServiceService.Scope.ContactsReadonly,
     };
 
-    // The Primary tab: inbox minus Gmail's other category tabs. Works whether or not tabs are turned on.
-    const string PrimaryInboxQuery = "in:inbox -category:promotions -category:social -category:updates -category:forums";
+    // Exactly what Gmail shows in the Primary tab. (Excluding the other categories instead isn't the same:
+    // Gmail shows some mail labeled Updates or Forums in Primary, and that mail went missing.)
+    const string PrimaryInboxQuery = "in:inbox category:primary";
 
     UserCredential? credential;
     GmailService? service;
@@ -34,7 +35,7 @@ public sealed class GmailAccount
 
     public LinkedAccount Info { get; }
 
-    public string InboxQuery => Info.PrimaryOnly ? PrimaryInboxQuery : "in:inbox";
+    public string InboxQuery => Info.WholeInbox ? "in:inbox" : PrimaryInboxQuery;
 
     public static bool HasClientSecret => File.Exists(AppPaths.ClientSecretFile);
 

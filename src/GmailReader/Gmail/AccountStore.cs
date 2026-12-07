@@ -11,8 +11,8 @@ public sealed class LinkedAccount
     public required string Name { get; set; }
     /// <summary>Your name as Gmail shows it to people you email.</summary>
     public required string DisplayName { get; init; }
-    /// <summary>Show only Gmail's Primary tab instead of the whole inbox.</summary>
-    public bool PrimaryOnly { get; set; }
+    /// <summary>Show the whole inbox, including Promotions, Social and Updates, instead of just the Primary tab.</summary>
+    public bool WholeInbox { get; set; }
 }
 
 /// <summary>The list of linked accounts, in the order used for Ctrl+1 to Ctrl+9.</summary>

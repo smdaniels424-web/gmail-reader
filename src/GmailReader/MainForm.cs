@@ -88,7 +88,7 @@ public sealed class MainForm : Form
             foreach (var info in AccountStore.Load())
             {
                 // Keep already-loaded mail unless the inbox view changed.
-                if (previous.TryGetValue(info.Id, out var existing) && existing.Gmail!.Info.PrimaryOnly == info.PrimaryOnly)
+                if (previous.TryGetValue(info.Id, out var existing) && existing.Gmail!.Info.WholeInbox == info.WholeInbox)
                 {
                     existing.Name = info.Name;
                     accounts.Add(existing);
@@ -321,10 +321,11 @@ public sealed class MainForm : Form
                 var ids = threads.Select(t => t.Id).ToHashSet();
                 foreach (var t in awaiting.Where(t => !DismissedThreads.Contains(t.Id) && ids.Add(t.Id)))
                 {
+                    // Keep Gmail's own inbox order; slot each reminder in before the first older conversation.
                     t.AwaitingReply = true;
-                    threads.Add(t);
+                    int at = threads.FindIndex(x => !x.AwaitingReply && x.Latest.Date < t.Latest.Date);
+                    threads.Insert(at < 0 ? threads.Count : at, t);
                 }
-                threads = threads.OrderByDescending(t => t.Latest.Date).ToList();
             }
             string? selectedId = SelectedThreadId(account);
 
