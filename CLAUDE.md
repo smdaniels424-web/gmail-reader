@@ -1,6 +1,6 @@
 # Gmail Reader: notes for Claude
 
-An accessible multi-account Gmail client for Windows, built for a user who reads with NVDA speech and a Mantis Q40 braille display. Everything must work from the keyboard alone, with plain native WinForms controls. See README.md for the full key list.
+An accessible multi-account Gmail client for Windows, built for a user who reads with NVDA speech and a Mantis Q40 braille display. Everything must work from the keyboard alone, with plain native WinForms controls (except the compose body, which is a WebView2 editor so NVDA can report headings and lists). See README.md for the full key list.
 
 ## Status (2026-12-07)
 - All features from the original plan are built: inbox, thread and message views, compose with formatting and attachments, autocomplete, multiple accounts, search, archive/trash/star, downloads, "awaiting reply" reminders, settings.
@@ -32,7 +32,9 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 
 ## Code pointers
 - Inbox query: `Gmail/GmailAccount.cs` (`PrimaryInboxQuery`, `InboxQuery`).
-- Lists and hotkeys: `MainForm.cs`. Message detail: `MessageForm.cs`. Compose: `Compose/`. Formatting editor: `Compose/RichTextEditor.cs` (TOM via RichTextBox).
+- Lists and hotkeys: `MainForm.cs`. Message detail: `MessageForm.cs`. Compose: `Compose/`.
+- Body editor: `Compose/HtmlEditor.cs` hosts `Compose/editor.html` (a contenteditable set up like Gmail's) in Edge WebView2. The page handles the formatting keys and exports the email HTML. It replaced a RichTextBox because NVDA's rich edit support reports only fonts, never headings or lists, and rich edit bullets aren't in the text. Don't go back to a rich edit box. Editor tests drive it with real key presses through the DevTools protocol.
+- Open-from-anywhere key: `AppHotkey.cs` (default Control+Alt+Shift+G, set in Settings), `DesktopShortcut.cs` (same key on the desktop shortcut, so it starts the app when it isn't running), single instance in `Program.cs`.
 - List item text: `Text/ItemText.cs`. HTML to readable text: `Text/HtmlToText.cs`.
 - Run with `--sample` for fake data without signing in.
 - To check the running app, read its list items through UI Automation from PowerShell.

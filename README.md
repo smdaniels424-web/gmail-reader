@@ -26,6 +26,9 @@ The homepage and privacy policy that Google requires are `index.html` and `priva
 | / | Search (Gmail search terms work) |
 | F5 | Check for new mail |
 | Control+comma | Settings |
+| Control+Alt+Shift+G, from any program | Open Gmail Reader (change it or turn it off in Settings) |
+
+The first time it runs, Gmail Reader puts a "Gmail Reader" shortcut on the desktop with the same key, so the key also starts the app when it isn't running. Only one copy runs at a time; starting it again brings the open one to the front.
 
 In the compose window:
 
@@ -37,7 +40,9 @@ In the compose window:
 | Control+B / I / U | Bold / italic / underline |
 | Control+Shift+8 / 7 | Bulleted / numbered list |
 | Control+Alt+1 to 5, Control+Alt+0 | Heading 1 to 5, normal text |
-| Escape | Discard |
+| Escape | Discard (with NVDA, press it twice: the first one switches NVDA to browse mode) |
+
+The message body is an editable web area, like Gmail's own compose box, so NVDA reports headings and lists as it does in Word: it says "heading level 2" and shows h2, lst and the bullets in braille. It needs Microsoft Edge WebView2, which comes with Windows 11.
 
 ## Building
 

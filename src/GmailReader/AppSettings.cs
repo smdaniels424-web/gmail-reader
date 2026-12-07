@@ -17,6 +17,10 @@ public sealed class AppSettings
     /// <summary>Show your sent messages that haven't had a reply in the inbox, for this many days.</summary>
     public bool ShowAwaitingReply { get; set; } = true;
     public int AwaitingReplyDays { get; set; } = 14;
+    /// <summary>The key that brings Gmail Reader to the front from anywhere. Keys.None turns it off.</summary>
+    public Keys OpenAppHotkey { get; set; } = AppHotkey.Default;
+    /// <summary>Set once the desktop shortcut has been made, so it isn't recreated if you delete it.</summary>
+    public bool DesktopShortcutCreated { get; set; }
 
     public static AppSettings Current { get; private set; } = Load();
 

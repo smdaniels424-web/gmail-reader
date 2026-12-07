@@ -56,7 +56,57 @@ public sealed class MainForm : Form
         {
             ShowInbox(0);
             _ = InitialLoadAsync();
+            if (!sampleMode) CreateDesktopShortcutOnce();
         };
+    }
+
+    // ---- Opening from anywhere ----
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        if (!sampleMode) AppHotkey.Register(Handle, AppSettings.Current.OpenAppHotkey);
+    }
+
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        if (!sampleMode) AppHotkey.Unregister();
+        base.OnHandleDestroyed(e);
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == AppHotkey.WM_HOTKEY || (m.Msg == Program.ShowMessage && !sampleMode))
+        {
+            BringToFront();
+            return;
+        }
+        base.WndProc(ref m);
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr hWnd);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    /// <summary>Restores the window and focuses it, or the compose or settings window open on top of it.</summary>
+    new void BringToFront()
+    {
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        Show();
+        var target = GetLastActivePopup(Handle);
+        SetForegroundWindow(target == IntPtr.Zero ? Handle : target);
+    }
+
+    void CreateDesktopShortcutOnce()
+    {
+        var settings = AppSettings.Current;
+        if (settings.DesktopShortcutCreated) return;
+        try
+        {
+            if (!File.Exists(DesktopShortcut.FilePath)) DesktopShortcut.Save(settings.OpenAppHotkey);
+            settings.DesktopShortcutCreated = true;
+            settings.Save();
+        }
+        catch (Exception) { } // try again next time
     }
 
     Account? Account => accounts.Count > 0 ? accounts[current] : null;

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Message body</title>
+<style>
+  html, body { margin: 0; height: 100%; background: Canvas; color: CanvasText; }
+  #body { box-sizing: border-box; min-height: 100%; padding: 6px 8px; font: 11pt "Segoe UI", sans-serif; outline: none; overflow-wrap: break-word; }
+  h1, h2, h3, h4, h5 { margin: .3em 0; }
+  h1 { font-size: 20pt; } h2 { font-size: 17pt; } h3 { font-size: 15pt; } h4 { font-size: 13pt; } h5 { font-size: 12pt; }
+  ul, ol { margin: .2em 0; padding-left: 2em; }
+</style>
+</head>
+<body>
+<!-- Set up like Gmail's own compose box, so NVDA reports headings and lists in speech and braille. -->
+<div id="body" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Message body" spellcheck="true"><div><br></div></div>
+<script>
+'use strict';
+const ed = document.getElementById('body');
+document.execCommand('defaultParagraphSeparator', false, 'div');
+document.execCommand('styleWithCSS', false, false);
+
+const post = message => window.chrome.webview.postMessage(message);
+const say = text => post({ say: text });
+
+// ---- Where the caret is ----
+
+function ancestor(test) {
+  const sel = getSelection();
+  let node = sel.rangeCount ? sel.getRangeAt(0).startContainer : null;
+  for (; node && node !== ed; node = node.parentNode)
+    if (node.nodeType === 1 && test(node)) return node;
+  return null;
+}
+const headingLevel = () => { const h = ancestor(n => /^H[1-6]$/.test(n.tagName)); return h ? +h.tagName[1] : 0; };
+const listTag = () => { const l = ancestor(n => n.tagName === 'UL' || n.tagName === 'OL'); return l ? l.tagName : null; };
+const listItem = () => ancestor(n => n.tagName === 'LI');
+
+// ---- Formatting ----
+
+function toggle(command, name) {
+  document.execCommand(command);
+  say(`${name} ${document.queryCommandState(command) ? 'on' : 'off'}`);
+}
+
+function setHeading(level) {
+  document.execCommand('formatBlock', false, level ? 'h' + level : 'div');
+  say(level ? `Heading ${level}` : 'Normal text');
+}
+
+function toggleList(tag) {
+  document.execCommand(tag === 'UL' ? 'insertUnorderedList' : 'insertOrderedList');
+  const now = listTag();
+  say(now === 'UL' ? 'Bulleted list' : now === 'OL' ? 'Numbered list' : 'List off');
+}
+
+// Enter in a heading always starts a line of normal text, like Gmail and Google Docs.
+// Enter on an empty list item ends the list (the browser does that part).
+function enter() {
+  if (headingLevel() > 0) {
+    document.execCommand('insertParagraph');
+    if (headingLevel() > 0) document.execCommand('formatBlock', false, 'div');
+    say('Normal text');
+    return true;
+  }
+  const item = listItem();
+  if (item && item.textContent.length === 0) {
+    setTimeout(() => { if (!listTag()) say('List ended'); });
+  }
+  return false;
+}
+
+ed.addEventListener('keydown', e => {
+  const c = e.ctrlKey, a = e.altKey, s = e.shiftKey, code = e.code;
+  let handled = true;
+  if (c && !a && !s && code === 'Enter') post({ command: 'send' });
+  else if (c && !a && s && code === 'KeyA') post({ command: 'attach' });
+  else if (c && !a && s && code === 'KeyB') post({ command: 'bcc' });
+  else if (!c && !a && !s && code === 'Escape') post({ command: 'escape' });
+  else if (c && !a && !s && code === 'KeyB') toggle('bold', 'Bold');
+  else if (c && !a && !s && code === 'KeyI') toggle('italic', 'Italic');
+  else if (c && !a && !s && code === 'KeyU') toggle('underline', 'Underline');
+  else if (c && !a && s && code === 'Digit8') toggleList('UL');
+  else if (c && !a && s && code === 'Digit7') toggleList('OL');
+  else if (c && a && !s && /^Digit[0-5]$/.test(code)) setHeading(+code[5]);
+  else if (!c && !a && !s && code === 'Enter') handled = enter();
+  else handled = false;
+  if (handled) e.preventDefault();
+});
+
+// Paste as plain text, so text copied from web pages or Word takes on this email's formatting.
+ed.addEventListener('paste', e => {
+  e.preventDefault();
+  document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
+});
+// Dropped files would otherwise open in place of the editor.
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => e.preventDefault());
+
+ed.addEventListener('input', () => post({ length: ed.textContent.length }));
+window.addEventListener('focus', () => { if (document.activeElement !== ed) ed.focus(); });
+
+// ---- Export ----
+
+const escape = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/ /g, ' ');
+const BLOCKS = /^(DIV|P|H[1-6]|UL|OL|LI|BLOCKQUOTE)$/;
+const isBlock = n => n.nodeType === 1 && BLOCKS.test(n.tagName);
+
+// Inline content as email HTML and plain text. Headings are bold already, so bold isn't repeated inside them.
+function inline(nodes, inHeading) {
+  let html = '', text = '';
+  for (const n of nodes) {
+    if (n.nodeType === 3) { html += escape(n.data); text += n.data.replace(/ /g, ' '); continue; }
+    if (n.nodeType !== 1) continue;
+    if (n.tagName === 'BR') { html += '<br>'; text += '\n'; continue; }
+    const inner = inline(n.childNodes, inHeading);
+    const style = n.style || {};
+    const bold = !inHeading && (n.tagName === 'B' || n.tagName === 'STRONG' || +style.fontWeight >= 600 || style.fontWeight === 'bold');
+    const italic = n.tagName === 'I' || n.tagName === 'EM' || style.fontStyle === 'italic';
+    const underline = n.tagName === 'U' || (style.textDecoration || '').includes('underline');
+    let piece = inner.html;
+    if (underline) piece = `<u>${piece}</u>`;
+    if (italic) piece = `<i>${piece}</i>`;
+    if (bold) piece = `<b>${piece}</b>`;
+    html += piece;
+    text += inner.text;
+  }
+  return { html, text };
+}
+
+// A browser keeps a trailing <br> in a line so the line has height; it isn't a real line break.
+function trimmed(nodes) {
+  const list = [...nodes];
+  while (list.length && list[list.length - 1].nodeType === 1 && list[list.length - 1].tagName === 'BR') list.pop();
+  return list;
+}
+
+function exportBody() {
+  let html = '';
+  const lines = [];
+
+  function line(nodes, tag, inHeading) {
+    const { html: h, text } = inline(trimmed(nodes), inHeading);
+    html += h.length ? `<${tag}>${h}</${tag}>` : `<${tag}><br></${tag}>`;
+    lines.push(text);
+  }
+
+  // Runs of inline nodes become lines; blocks are handled by kind.
+  function blocks(nodes, tag = 'div') {
+    let run = [];
+    const flush = () => { if (run.length) line(run, tag, false); run = []; };
+    for (const n of nodes) {
+      if (!isBlock(n)) { if (n.nodeType === 1 || n.data.length) run.push(n); continue; }
+      flush();
+      block(n);
+    }
+    flush();
+  }
+
+  function block(n) {
+    const tag = n.tagName;
+    if (/^H[1-6]$/.test(tag)) {
+      const level = Math.min(+tag[1], 5);
+      const { html: h, text } = inline(trimmed(n.childNodes), true);
+      if (h.length) { html += `<h${level}>${h}</h${level}>`; lines.push(text); }
+      else { html += '<div><br></div>'; lines.push(''); }
+    } else if (tag === 'UL' || tag === 'OL') {
+      html += `<${tag.toLowerCase()}>`;
+      let number = 0;
+      for (const item of n.children) {
+        if (item.tagName !== 'LI') continue;
+        const nested = [...item.childNodes].filter(isBlock);
+        const own = [...item.childNodes].filter(c => !isBlock(c));
+        const { html: h, text } = inline(trimmed(own), false);
+        html += `<li>${h}`;
+        lines.push((tag === 'UL' ? '• ' : `${++number}. `) + text);
+        for (const child of nested) block(child);
+        html += '</li>';
+      }
+      html += `</${tag.toLowerCase()}>`;
+    } else if ([...n.childNodes].some(isBlock)) {
+      blocks(n.childNodes);
+    } else {
+      line(n.childNodes, 'div', false);
+    }
+  }
+
+  blocks(ed.childNodes);
+  return { html, text: lines.join('\n').replace(/\n+$/, '') };
+}
+
+ed.focus();
+</script>
+</body>
+</html>

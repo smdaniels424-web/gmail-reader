@@ -89,6 +89,37 @@ public sealed class SettingsForm : Form
         hideQuoted.CheckedChanged += (_, _) => { settings.HideQuotedText = hideQuoted.Checked; settings.Save(); DisplayChanged = true; };
         Add(hideQuoted);
 
+        // Opening the app from anywhere
+        var useHotkey = new CheckBox { AutoSize = true, Text = "Open Gmail Reader from any program with a hot&key", Checked = settings.OpenAppHotkey != Keys.None, Padding = new Padding(0, 12, 0, 0) };
+        Add(useHotkey);
+        var hotkeyRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
+        hotkeyRow.Controls.Add(new Label { Text = "Hotkey (press the keys you want)", AutoSize = true, Padding = new Padding(0, 6, 4, 0) });
+        var hotkey = new HotkeyBox
+        {
+            Width = 260,
+            Keys = settings.OpenAppHotkey == Keys.None ? AppHotkey.Default : settings.OpenAppHotkey,
+            Enabled = useHotkey.Checked,
+            AccessibleName = "Hotkey to open Gmail Reader. Press the keys you want",
+        };
+        hotkeyRow.Controls.Add(hotkey);
+        Add(hotkeyRow);
+        void SaveHotkey(bool announce)
+        {
+            settings.OpenAppHotkey = useHotkey.Checked ? hotkey.Keys : Keys.None;
+            settings.Save();
+            DesktopShortcut.UpdateHotkey(settings.OpenAppHotkey);
+            if (!announce) return;
+            // While the hotkey box has focus the key stays unregistered (it's registered on leaving), so test it here.
+            bool free = AppHotkey.Register(settings.OpenAppHotkey);
+            if (hotkey.Focused) AppHotkey.Unregister();
+            Say(settings.OpenAppHotkey == Keys.None ? "Hotkey off"
+                : free ? $"Hotkey set to {hotkey.Text}"
+                : $"{hotkey.Text} is already used by another program. It will still start Gmail Reader from the desktop shortcut, but try a different key.");
+        }
+        useHotkey.CheckedChanged += (_, _) => { hotkey.Enabled = useHotkey.Checked; SaveHotkey(announce: false); AppHotkey.Register(settings.OpenAppHotkey); };
+        hotkey.KeysChanged += () => SaveHotkey(announce: true);
+        hotkey.Rejected += Say;
+
         var close = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
         AddButton(close, "&Close", Close);
         Add(close);

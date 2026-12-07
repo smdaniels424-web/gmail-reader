@@ -25,7 +25,7 @@ public sealed partial class ComposeForm : Form
     readonly TextBox toBox, ccBox, bccBox, subjectBox;
     readonly Label bccLabel, attachmentsLabel;
     readonly ListBox suggestions, attachmentList;
-    readonly RichTextEditor body;
+    readonly HtmlEditor body;
     readonly System.Windows.Forms.Timer suggestTimer = new() { Interval = 250 };
 
     TextBox? suggestionsFor;
@@ -71,8 +71,9 @@ public sealed partial class ComposeForm : Form
         subjectBox = new TextBox { Dock = DockStyle.Fill, AccessibleName = "Subject", Text = draft.Subject };
         AddRow(layout, "Subject", subjectBox);
 
-        body = new RichTextEditor { Dock = DockStyle.Fill, AccessibleName = "Message body" };
+        body = new HtmlEditor { Dock = DockStyle.Fill };
         body.Announce += Say;
+        body.Command += BodyCommand;
         AddRow(layout, "Message", body, new RowStyle(SizeType.Percent, 100));
 
         attachmentList = new ListBox { Dock = DockStyle.Fill, Height = 90, IntegralHeight = false, AccessibleName = "Attachments" };
@@ -92,6 +93,29 @@ public sealed partial class ComposeForm : Form
 
         // Replies start in the body; new messages and forwards start in To.
         ActiveControl = draft.IsReply ? body : toBox;
+        Shown += async (_, _) =>
+        {
+            try { await body.Ready; }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"The message box couldn't start. Gmail Reader needs Microsoft Edge WebView2, which comes with Windows 11.\n\n{ex.Message}",
+                    "Compose", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+            if (draft.IsReply) body.FocusEditor();
+        };
+    }
+
+    /// <summary>Compose window keys pressed while typing in the body, which keeps its own keys.</summary>
+    void BodyCommand(string command)
+    {
+        switch (command)
+        {
+            case "send": _ = SendAsync(); break;
+            case "attach": AttachFiles(); break;
+            case "bcc": ToggleBcc(); break;
+            case "escape": ConfirmDiscard(); break;
+        }
     }
 
     public bool Sent { get; private set; }
@@ -362,7 +386,7 @@ public sealed partial class ComposeForm : Form
                 return;
             }
 
-            var (html, text) = body.Export();
+            var (html, text) = await body.ExportAsync();
             var message = draft.Build(to, cc, bcc, subjectBox.Text.Trim(), html, text, files);
             await sender.Gmail.SendAsync(message, draft.ThreadIdFor(sender), timeout.Token);
             Sent = true;
