@@ -5,7 +5,8 @@ using Microsoft.Web.WebView2.WinForms;
 namespace GmailReader.Compose;
 
 /// <summary>
-/// The message body editor: an editable web area (Edge WebView2) set up like Gmail's compose box.
+/// The message body editor: an editable web page (Edge WebView2) in design mode, so NVDA treats it
+/// as a document you type in and stays in focus mode.
 /// NVDA understands web headings and lists, so it says "heading level 1" and shows h1, lst and
 /// bullets in braille, the way it does in Word. A Windows rich edit box can't do that: NVDA only
 /// reports its fonts, and its bullets aren't part of the text.
@@ -90,7 +91,13 @@ public sealed class HtmlEditor : WebView2
         using var doc = JsonDocument.Parse(e.WebMessageAsJson);
         var root = doc.RootElement;
         if (root.TryGetProperty("say", out var say)) Announce?.Invoke(say.GetString()!);
-        else if (root.TryGetProperty("command", out var command)) Command?.Invoke(command.GetString()!);
+        else if (root.TryGetProperty("command", out var command))
+        {
+            var name = command.GetString()!;
+            // Tab and Shift+Tab leave the body for the next or previous field, as in any text box.
+            if (name is "next" or "previous") FindForm()?.SelectNextControl(this, name == "next", true, true, true);
+            else Command?.Invoke(name);
+        }
         else if (root.TryGetProperty("length", out var length)) TextLength = length.GetInt32();
     }
 

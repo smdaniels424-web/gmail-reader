@@ -232,6 +232,28 @@ public class HtmlEditorTests
         Assert.Equal(new[] { "send", "attach", "bcc", "escape" }, commands);
     }
 
+    /// <summary>
+    /// NVDA only uses browse mode for read-only web pages. The whole page must be the editor,
+    /// so NVDA stays in focus mode and doesn't put an "edt" field around the text.
+    /// </summary>
+    [Fact]
+    public void WholePageIsEditableSoNvdaStaysInFocusMode()
+    {
+        var root = Run(async e =>
+        {
+            await e.Type("Hello");
+            var json = await e.Editor.CoreWebView2.CallDevToolsProtocolMethodAsync("Accessibility.getFullAXTree", "{}");
+            using var doc = JsonDocument.Parse(json);
+            var node = doc.RootElement.GetProperty("nodes").EnumerateArray()
+                .First(n => n.GetProperty("role").GetProperty("value").GetString() == "RootWebArea");
+            return node.GetProperty("properties").EnumerateArray()
+                .ToDictionary(p => p.GetProperty("name").GetString()!, p => p.GetProperty("value").GetProperty("value").ToString());
+        });
+        Assert.Equal("richtext", root["editable"]);
+        Assert.False(root.TryGetValue("readonly", out var readOnly) && readOnly == "True");
+        Assert.DoesNotContain(root.Keys, k => k == "readonly" && root[k] == "true");
+    }
+
     [Fact]
     public void TabLeavesTheBodyForTheNextField()
     {
@@ -240,7 +262,9 @@ public class HtmlEditorTests
             await e.Type("Hello");
             await e.Key("Tab", "Tab", 9);
             await Session.Settle();
-            return e.After.Focused;
+            bool movedOn = e.After.Focused;
+            var typed = (await e.Editor.ExportAsync()).Text;
+            return movedOn && typed == "Hello";
         });
         Assert.True(focused);
     }
