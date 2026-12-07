@@ -1,0 +1,25 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Product>Gmail Reader</Product>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Optional: NVDA's controller client lets the app speak and braille short announcements directly. -->
+    <None Include="lib\nvdaControllerClient.dll" Condition="Exists('lib\nvdaControllerClient.dll')" CopyToOutputDirectory="PreserveNewest" Link="nvdaControllerClient.dll" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Google.Apis.Gmail.v1" Version="1.78.0.4327" />
+    <PackageReference Include="Google.Apis.PeopleService.v1" Version="1.78.0.3973" />
+    <PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
+    <PackageReference Include="MimeKit" Version="5.0.0" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+  </ItemGroup>
+
+</Project>
