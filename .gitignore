@@ -1,0 +1,6 @@
+bin/
+obj/
+*.user
+.vs/
+client_secret*.json
+src/GmailReader/lib/

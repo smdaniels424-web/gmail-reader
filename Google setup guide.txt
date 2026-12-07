@@ -1,0 +1,81 @@
+GMAIL READER: ONE-TIME GOOGLE SETUP
+
+STATUS, DECEMBER 7, 2026: Parts 1 to 4 are done. The Google Cloud project is gmail-reader-517015, owned by the Personal account. It's published ("In production"), and its homepage and privacy policy are at https://smdaniels424-web.github.io/gmail-reader/ . The client file is already installed in Gmail Reader. Only Part 5, linking your accounts, is left, and in Step 8 you won't be asked to choose a file.
+
+Note: Google now requires a homepage link and a privacy policy link before an app can be published. That requirement isn't in the steps below.
+
+Google requires every app that reads Gmail to have its own "client". You make one, for free, in Google Cloud. It takes about 10 minutes and you only do it once. After that, linking each Gmail account is just a normal Google sign-in.
+
+You can do these steps while signed in to any of your Gmail accounts. The client works for all of them.
+
+
+PART 1: CREATE THE PROJECT
+
+Step 1. Open this address in your browser and sign in:
+https://console.cloud.google.com
+If it's your first time, Google asks you to agree to the terms of service. Agree and continue.
+
+Step 2. Create a project. Open:
+https://console.cloud.google.com/projectcreate
+In "Project name", type: Gmail Reader
+Then activate the Create button. Wait a few seconds for it to finish. The project picker at the top of the page should now say Gmail Reader. If it doesn't, choose it there.
+
+
+PART 2: TURN ON THE TWO GOOGLE SERVICES THE APP USES
+
+Step 3. Turn on the Gmail API. Open:
+https://console.cloud.google.com/apis/library/gmail.googleapis.com
+Activate the Enable button.
+
+Step 4. Turn on the People API, used for recipient suggestions. Open:
+https://console.cloud.google.com/apis/library/people.googleapis.com
+Activate the Enable button.
+
+
+PART 3: DESCRIBE THE APP TO GOOGLE
+
+Step 5. Open:
+https://console.cloud.google.com/auth/overview
+Activate "Get started". Then:
+- App name: Gmail Reader
+- User support email: choose your address. Then Next.
+- Audience: choose External. Then Next.
+- Contact information: type your email address. Then Next.
+- Check the box agreeing to the Google API Services User Data Policy, then Continue, then Create.
+
+Step 6. Publish the app. This matters: if you skip it, Google signs you out every 7 days. Open:
+https://console.cloud.google.com/auth/audience
+Activate the "Publish app" button, then Confirm. The publishing status should now say "In production".
+Don't submit the app for verification. That's only needed for apps other people use.
+
+
+PART 4: DOWNLOAD THE CLIENT FILE
+
+Step 7. Open:
+https://console.cloud.google.com/auth/clients
+Activate "Create client". Then:
+- Application type: Desktop app
+- Name: Gmail Reader
+- Activate Create.
+A dialog appears showing the client ID. Activate "Download JSON". This saves a file whose name starts with client_secret and ends in .json, usually in your Downloads folder. Then close the dialog.
+
+Treat that file a bit like a key: don't email it or post it anywhere.
+
+
+PART 5: LINK YOUR ACCOUNTS IN GMAIL READER
+
+Step 8. In Gmail Reader, press Control+comma to open settings, then activate "Link Gmail account".
+The first time only, a message asks you to choose the client file. Press Enter, then choose the client_secret file from your Downloads folder.
+
+Step 9. Your browser opens Google's sign-in page.
+- Choose the account you want to link, or sign in to it.
+- Google shows a page saying "Google hasn't verified this app". This is expected, because you made the app yourself. Activate the "Advanced" link, then "Go to Gmail Reader (unsafe)".
+- The next page lists what Gmail Reader is asking to do, each with a checkbox. Check all of them. One of them may be a "Select all" checkbox. If any are left unchecked, Gmail Reader won't be able to read or manage your mail.
+- Activate Continue.
+- The page then says it received the verification code and you can close the window. Close the browser tab and switch back to Gmail Reader with Alt+Tab.
+
+Step 10. Gmail Reader asks for a short name for the account, like Work or Personal. That name is spoken whenever you switch to that inbox.
+
+Repeat steps 8 to 10 for each Gmail account. You won't be asked for the client file again.
+
+In settings, Move up and Move down change the order, which sets the account numbers: the first account is Control+1, the second Control+2, and so on.

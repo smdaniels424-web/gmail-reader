@@ -1,0 +1,36 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{FED11EFE-5F09-49BF-BD95-E94E0690E2D9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GmailReader", "src\GmailReader\GmailReader.csproj", "{5DA47C75-3277-4F53-863F-2638EBD3C40D}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{8213BC73-4987-4C1C-9E69-3221A4A5C82A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GmailReader.Tests", "tests\GmailReader.Tests\GmailReader.Tests.csproj", "{F8638068-72D1-485F-8765-0E4B82B5F167}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{5DA47C75-3277-4F53-863F-2638EBD3C40D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5DA47C75-3277-4F53-863F-2638EBD3C40D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5DA47C75-3277-4F53-863F-2638EBD3C40D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5DA47C75-3277-4F53-863F-2638EBD3C40D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F8638068-72D1-485F-8765-0E4B82B5F167}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F8638068-72D1-485F-8765-0E4B82B5F167}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F8638068-72D1-485F-8765-0E4B82B5F167}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F8638068-72D1-485F-8765-0E4B82B5F167}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{5DA47C75-3277-4F53-863F-2638EBD3C40D} = {FED11EFE-5F09-49BF-BD95-E94E0690E2D9}
+		{F8638068-72D1-485F-8765-0E4B82B5F167} = {8213BC73-4987-4C1C-9E69-3221A4A5C82A}
+	EndGlobalSection
+EndGlobal
