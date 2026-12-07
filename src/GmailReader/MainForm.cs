@@ -88,7 +88,7 @@ public sealed class MainForm : Form
             foreach (var info in AccountStore.Load())
             {
                 // Keep already-loaded mail unless the inbox view changed.
-                if (previous.TryGetValue(info.Id, out var existing) && existing.Gmail!.Info.ShowAllInbox == info.ShowAllInbox)
+                if (previous.TryGetValue(info.Id, out var existing) && existing.Gmail!.Info.PrimaryOnly == info.PrimaryOnly)
                 {
                     existing.Name = info.Name;
                     accounts.Add(existing);
@@ -278,8 +278,18 @@ public sealed class MainForm : Form
     async Task InitialLoadAsync()
     {
         await Task.WhenAll(accounts.ToList().Select(a => RefreshAsync(a, announceNew: false, announceResult: false)));
+
+        // Gmail allows each account only so many requests a minute, so the recipient list is rebuilt
+        // at most once a day, and not in the same minute as loading the inboxes.
+        if (ContactIndex.LastBuilt is { } built && DateTime.Now - built < TimeSpan.FromDays(1) && contacts.Count > 0) return;
+        await Task.Delay(TimeSpan.FromMinutes(2));
         await BuildContactsAsync();
     }
+
+    static bool IsRateLimit(Exception ex) =>
+        ex.Message.Contains("Quota exceeded", StringComparison.OrdinalIgnoreCase)
+        || ex.Message.Contains("rateLimitExceeded", StringComparison.OrdinalIgnoreCase)
+        || ex.Message.Contains("Rate Limit", StringComparison.OrdinalIgnoreCase);
 
     static string Signature(List<MailThread> threads) =>
         string.Join("|", threads.Select(t => $"{t.Id}:{t.Messages.Count}:{t.Unread}:{t.Starred}"));
@@ -341,6 +351,16 @@ public sealed class MainForm : Form
 
             if (changed && (Account != account || IsShowingInbox(account))) RedrawInbox(account, selectedId);
             UpdateOpenThread(account);
+        }
+        catch (Exception ex) when (IsRateLimit(ex))
+        {
+            // Gmail asked us to slow down. Wait a minute and try again quietly.
+            account.State = account.Threads.Count > 0 ? LoadState.Loaded : LoadState.Failed;
+            account.Error = "Gmail asked Gmail Reader to slow down. Trying again in a minute.";
+            if (announceResult) Say($"{account.Name}: {account.Error}");
+            if (account.Threads.Count == 0) RedrawInbox(account);
+            await Task.Delay(TimeSpan.FromMinutes(1));
+            await RefreshAsync(account, announceNew, announceResult: false);
         }
         catch (Exception ex)
         {
@@ -442,7 +462,7 @@ public sealed class MainForm : Form
             catch { /* Contacts are a bonus; suggestions still work from mail history. */ }
             try
             {
-                foreach (var (recipients, date) in await account.Gmail!.ScanSentAsync(300, CancellationToken.None))
+                foreach (var (recipients, date) in await account.Gmail!.ScanSentAsync(150, CancellationToken.None))
                     foreach (var person in recipients) fresh.AddSent(person, date);
             }
             catch { }
@@ -623,7 +643,7 @@ public sealed class MainForm : Form
         try
         {
             var folder = await AttachmentSaver.SaveAsync(gmail, items, CancellationToken.None);
-            Say(source, $"Saved {what} to the {Path.GetFileName(folder)} folder.");
+            Say(source, $"Saved {what} to {Path.GetFileName(folder)}.");
         }
         catch (Exception ex)
         {

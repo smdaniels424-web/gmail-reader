@@ -8,8 +8,9 @@ public sealed class AppSettings
 {
     static string FilePath => Path.Combine(AppPaths.DataFolder, "settings.json");
 
-    public string DownloadFolder { get; set; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "Gmail Attachments");
+    static string Downloads => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+
+    public string DownloadFolder { get; set; } = Downloads;
     public int CheckEveryMinutes { get; set; } = 2;
     public bool HideQuotedText { get; set; } = true;
     public bool AnnounceNewMail { get; set; } = true;
@@ -24,7 +25,13 @@ public sealed class AppSettings
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new();
+            {
+                var loaded = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new();
+                // Early versions saved to a "Gmail Attachments" subfolder by default; use Downloads itself instead.
+                if (string.Equals(loaded.DownloadFolder, Path.Combine(Downloads, "Gmail Attachments"), StringComparison.OrdinalIgnoreCase))
+                    loaded.DownloadFolder = Downloads;
+                return loaded;
+            }
         }
         catch (JsonException) { }
         return new();

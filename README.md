@@ -6,7 +6,7 @@ A small personal Windows email app for Gmail, built to work smoothly with the NV
 - Up to nine linked Gmail accounts. Switch with Alt+Left/Right or Control+1 to 9.
 - Gmail-style single-letter shortcuts, a simple compose window with Gmail and Google Docs formatting keys, and recipient suggestions from everyone you've emailed.
 
-The homepage and privacy policy that Google requires are `index.html` and `privacy.html` at the top of this repository, published with GitHub Pages. Copies are kept in `site/` in the working folder.
+The homepage and privacy policy that Google requires are `index.html` and `privacy.html` at the top of this repository, published with GitHub Pages at https://smdaniels424-web.github.io/gmail-reader/.
 
 ## Keys
 
@@ -19,7 +19,7 @@ The homepage and privacy policy that Google requires are `index.html` and `priva
 | c | Compose |
 | r / a / f | Reply / reply all / forward (in the inbox: the latest message; in a conversation: the selected one) |
 | d | Download all attachments (the whole conversation in the inbox, or one message) |
-| e | Archive (or remove an "Awaiting reply" reminder) |
+| e | Archive, or remove an "Awaiting reply" reminder (your sent messages nobody has answered yet) |
 | # | Move to trash |
 | s | Star or unstar |
 | Shift+I / Shift+U | Mark read / unread |

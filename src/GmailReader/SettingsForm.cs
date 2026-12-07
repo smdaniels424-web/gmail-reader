@@ -13,7 +13,7 @@ public sealed class SettingsForm : Form
     readonly List<LinkedAccount> accounts = AccountStore.Load();
     readonly AppSettings settings = AppSettings.Current;
     readonly ListBox list;
-    readonly CheckBox showAllInbox;
+    readonly CheckBox primaryOnly;
     readonly TextBox downloadFolder;
     bool busy;
     bool updatingCheckBox;
@@ -50,9 +50,9 @@ public sealed class SettingsForm : Form
         AddButton(buttons, "Move do&wn", () => MoveAccount(1));
         Add(buttons);
 
-        showAllInbox = new CheckBox { AutoSize = true, Text = "Show everything in this account's inbox, not just the &Primary tab" };
-        showAllInbox.CheckedChanged += (_, _) => ShowAllInboxChanged();
-        Add(showAllInbox);
+        primaryOnly = new CheckBox { AutoSize = true, Text = "Show only Gmail's &Primary tab for this account (hides Updates, Promotions, Social and Forums)" };
+        primaryOnly.CheckedChanged += (_, _) => PrimaryOnlyChanged();
+        Add(primaryOnly);
 
         // Downloads
         Add(new Label { Text = "Download attachments to", AutoSize = true, Padding = new Padding(0, 12, 0, 0) });
@@ -121,30 +121,33 @@ public sealed class SettingsForm : Form
         for (int i = 0; i < accounts.Count; i++)
         {
             var a = accounts[i];
-            list.Items.Add($"{a.Name}, {a.Email}, Control+{i + 1}, {(a.ShowAllInbox ? "whole inbox" : "Primary tab only")}");
+            list.Items.Add(AccountText(a, i));
         }
         list.EndUpdate();
         list.SelectedIndex = Math.Clamp(select, 0, list.Items.Count - 1);
         UpdateAccountCheckBox();
     }
 
+    static string AccountText(LinkedAccount a, int index) =>
+        $"{a.Name}, {a.Email}, Control+{index + 1}, {(a.PrimaryOnly ? "Primary tab only" : "whole inbox")}";
+
     void UpdateAccountCheckBox()
     {
         updatingCheckBox = true;
-        showAllInbox.Enabled = Selected is not null;
-        showAllInbox.Checked = Selected?.ShowAllInbox ?? false;
+        primaryOnly.Enabled = Selected is not null;
+        primaryOnly.Checked = Selected?.PrimaryOnly ?? false;
         updatingCheckBox = false;
     }
 
-    void ShowAllInboxChanged()
+    void PrimaryOnlyChanged()
     {
         if (updatingCheckBox || Selected is not { } account) return;
-        account.ShowAllInbox = showAllInbox.Checked;
+        account.PrimaryOnly = primaryOnly.Checked;
         int index = list.SelectedIndex;
         AccountStore.Save(accounts);
         AccountsChanged = true;
         // Update the list item text without moving focus off the checkbox.
-        list.Items[index] = $"{account.Name}, {account.Email}, Control+{index + 1}, {(account.ShowAllInbox ? "whole inbox" : "Primary tab only")}";
+        list.Items[index] = AccountText(account, index);
     }
 
     void SaveAndRefresh(int select)
