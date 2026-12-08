@@ -10,6 +10,14 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 - The same branch has the message body width fix (commit e23591a, see below). The fixed build is installed in bin\Debug. Claude checked it with NVDA's log: full lines are spoken and shown in braille. The user hasn't tried it yet. Ask how plain typing feels before starting on headings and lists again.
 - Not yet verified by the user: a fresh formatted test email (headings, lists) sent from the latest build, and whether the Medical and IHS inboxes match Gmail's Primary tab.
 
+## Proofreading (Control+P in compose, added 2026-12-07)
+- Sends the whole body, plus the subject for new messages only (`draft.ThreadId is null`), to Claude and applies the fixes with no review step. The user wants no popup; only a spoken count ("Fixed 3 mistakes").
+- Runs on the user's Claude subscription through Claude Code's print mode (`Proofread/ClaudeCode.cs`), by the user's choice over an API key. Model `opus`, effort `low`, no tools, empty temp working folder, `--json-schema` for the answer. It uses `%USERPROFILE%\.local\bin\claude.exe` if present, else the newest copy the desktop app keeps under `%LOCALAPPDATA%\Claude-Data\*\claude-code`. Claude Code must be signed in (`claude auth login`).
+- Unlike the Proofreader app, privacy isn't a concern here: emails may go to Claude. Accuracy matters more: fix real mistakes using the context, but leave slang, casual wording and run-ons alone (`Proofread/ProofreadPrompt.cs`).
+- Fixes are applied word by word (`TextDiff`, `RichTextEditor.ApplyChanges`) inside one TOM edit collection, so formatting survives and one Control+Z undoes them all. The subject uses `TextBox.Paste` so its own Control+Z works. Answers that change the line count or too many words are refused.
+- Status: Claude Code was signed in on 2026-12-07 (credentials in `%USERPROFILE%\.claude`). A real proofread takes about 2 to 5 seconds. `LiveProofreadFixesASloppyEmail` runs the real round trip when `GMAILREADER_LIVE_PROOFREAD=1` is set. The user hasn't tried Control+P in the app yet, and Claude couldn't drive the app's window to try it (the user declined screen control of Gmail Reader).
+- Signing in again, if ever needed: run `claude.exe auth login` in a Terminal tab. Don't use "Continue with Google": its account box isn't reachable from the keyboard, and clicking it crashed Chrome twice. Use the email box instead. The user's keyboard stays in the Claude app when Chrome opens; Windows+6 (Chrome's taskbar spot then) got them into Chrome.
+
 ## User preferences
 - Show exactly Gmail's Primary tab: query `in:inbox category:primary`. Never add Promotions or Social. Excluding category labels instead hides real Primary mail. The whole inbox is an opt-in checkbox per account.
 - Attachments save straight to the regular Downloads folder.

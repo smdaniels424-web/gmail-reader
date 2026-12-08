@@ -193,6 +193,29 @@ public sealed class RichTextEditor : RichTextBox
         return text[start..(end < 0 ? text.Length : end)];
     }
 
+    // ---- Proofreading ----
+
+    /// <summary>
+    /// Replaces the changed words in place, so the rest of the text keeps its formatting.
+    /// All the changes are one step for Control+Z.
+    /// </summary>
+    public void ApplyChanges(IReadOnlyList<Proofread.TextChange> changes)
+    {
+        if (changes.Count == 0) return;
+        bool grouped = false;
+        try { Doc.BeginEditCollection(); grouped = true; }
+        catch (Exception e) when (e is COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { }
+        try
+        {
+            foreach (var c in changes.OrderByDescending(c => c.Start))
+                Doc.Range(c.Start, c.Start + c.Length).Text = c.Replacement;
+        }
+        finally
+        {
+            if (grouped) Doc.EndEditCollection();
+        }
+    }
+
     // ---- Export ----
 
     /// <summary>The body as email HTML plus a plain-text version for mail apps that don't show HTML.</summary>

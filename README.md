@@ -40,7 +40,10 @@ In the compose window:
 | Control+B / I / U | Bold / italic / underline |
 | Control+Shift+8 / 7 | Bulleted / numbered list |
 | Control+Alt+1 to 5, Control+Alt+0 | Heading 1 to 5, normal text |
+| Control+P | Proofread the whole message (and the subject of a new message) with Claude. Fixes go straight in; Control+Z in the body or subject undoes them |
 | Escape | Discard |
+
+Proofreading runs through Claude Code on your Claude subscription, so Claude Code must be on the computer and signed in once (`claude auth login`). Gmail Reader uses the standalone install in `%USERPROFILE%\.local\bin` if there is one, otherwise the copy that comes with the Claude desktop app.
 
 ## Building
 

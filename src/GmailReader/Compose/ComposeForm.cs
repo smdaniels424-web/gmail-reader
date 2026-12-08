@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using GmailReader.Contacts;
 using GmailReader.Nvda;
+using GmailReader.Proofread;
 using MimeKit;
 
 namespace GmailReader.Compose;
@@ -30,7 +31,7 @@ public sealed partial class ComposeForm : Form
 
     TextBox? suggestionsFor;
     int tokenStart, tokenEnd;
-    bool sending;
+    bool sending, proofreading;
 
     public ComposeForm(Draft draft, IReadOnlyList<Account> accounts, ContactIndex contacts)
     {
@@ -134,6 +135,9 @@ public sealed partial class ComposeForm : Form
                 return true;
             case Keys.Control | Keys.Shift | Keys.B:
                 ToggleBcc();
+                return true;
+            case Keys.Control | Keys.P:
+                _ = ProofreadAsync();
                 return true;
             case Keys.Escape:
                 if (suggestions.Visible) { HideSuggestions(); suggestionsFor?.Focus(); return true; }
@@ -312,6 +316,72 @@ public sealed partial class ComposeForm : Form
         else body.Focus();
         Say($"Removed {removed.FileName}");
         e.Handled = true;
+    }
+
+    // ---- Proofreading ----
+
+    /// <summary>
+    /// Control+P: Claude proofreads the whole body, and the subject of a new message (not a reply or forward),
+    /// and the fixes go straight in. Control+Z in the body or subject undoes them.
+    /// </summary>
+    async Task ProofreadAsync()
+    {
+        if (sending) return;
+        if (proofreading) { Say("Still proofreading"); return; }
+
+        bool checkSubject = draft.ThreadId is null && subjectBox.Text.Trim().Length > 0;
+        string bodyText = body.Text, subjectText = subjectBox.Text;
+        if (bodyText.Trim().Length == 0 && !checkSubject) { Say("Nothing to proofread"); return; }
+
+        proofreading = true;
+        Say("Proofreading");
+        try
+        {
+            var answer = await ClaudeCode.AskAsync(ProofreadPrompt.System,
+                ProofreadPrompt.BuildRequest(checkSubject ? subjectText : null, bodyText),
+                ProofreadPrompt.Schema(checkSubject), CancellationToken.None);
+            if (IsDisposed) return;
+            var (newSubject, newBody) = ProofreadPrompt.ParseAnswer(answer)
+                ?? throw new ProofreadException("Claude's answer couldn't be read.");
+
+            newBody = newBody.Replace("\r\n", "\n").Replace('\r', '\n');
+            // Claude sometimes drops the text's final line break; that isn't a fix.
+            if (bodyText.EndsWith('\n') && !newBody.EndsWith('\n')) newBody += "\n";
+            if (bodyText.Trim().Length == 0) newBody = bodyText;
+            var bodyChanges = TextDiff.Changes(bodyText, newBody);
+            if (bodyText.Count(c => c == '\n') != newBody.Count(c => c == '\n')
+                || TextDiff.WordsTouched(bodyText, bodyChanges) > Math.Max(8, TextDiff.WordCount(bodyText) * 2 / 5))
+                throw new ProofreadException("Claude changed too much of the message, so nothing was changed.");
+
+            newSubject = checkSubject ? (newSubject ?? subjectText).ReplaceLineEndings(" ").Trim() : subjectText;
+            var subjectChanges = TextDiff.Changes(subjectText.Trim(), newSubject);
+
+            if (body.Text != bodyText || subjectBox.Text != subjectText)
+            {
+                Say("The message changed while proofreading. Press Control+P again.");
+                return;
+            }
+
+            body.ApplyChanges(bodyChanges);
+            if (subjectChanges.Count > 0)
+            {
+                int caret = subjectBox.SelectionStart;
+                subjectBox.SelectAll();
+                subjectBox.Paste(newSubject); // Paste, unlike setting Text, keeps Control+Z working.
+                subjectBox.Select(Math.Min(caret, subjectBox.TextLength), 0);
+            }
+
+            int fixes = bodyChanges.Count + subjectChanges.Count;
+            Say(fixes switch { 0 => "No mistakes found", 1 => "Fixed 1 mistake", _ => $"Fixed {fixes} mistakes" });
+        }
+        catch (ProofreadException e)
+        {
+            if (!IsDisposed) Say($"Proofreading didn't work. {e.Message}");
+        }
+        finally
+        {
+            proofreading = false;
+        }
     }
 
     // ---- Sending ----
