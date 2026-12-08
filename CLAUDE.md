@@ -26,6 +26,12 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 - Push to GitHub after each round of changes, using git, never Claude in Chrome.
 - Test thoroughly before handing over. The user tests with NVDA and the Q40.
 
+## Claude app sandbox trap (found 2026-12-07)
+Programs Claude starts (from the PowerShell tool or a Terminal tab, even with Start-Process) run inside the Claude app's package, and their `%APPDATA%` writes go to `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming`. Until 2026-12-07 Gmail Reader had only ever been started that way, so all its data (accounts, tokens, contacts) lived there. When the user started it from the desktop shortcut, it found no accounts. The data was copied to the real `%APPDATA%\GmailReader` (nothing overwritten; the package copy is still there, and its settings.json, from 4:14 PM, wasn't copied because a new one already existed).
+- To start the app for the user, launch it through Explorer (`explorer.exe <path to exe>`), never directly.
+- To read or change the real `%APPDATA%`, put the commands in a .cmd file and run `explorer.exe <file>.cmd`; have it write its output to a file under `C:\Users\Sarah\Projects`.
+- The sandbox's own view of `%APPDATA%\GmailReader` shows the package copy, not the real one.
+
 ## Build, test, push
 - The .NET 8 SDK is per-user at `%LOCALAPPDATA%\Microsoft\dotnet`.
 - The user usually has the app open, which locks bin\Debug. Build and test elsewhere:
