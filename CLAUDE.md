@@ -18,7 +18,7 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 
 ## Open questions for the user
 - How the plain-text body feels with the Q40: routing in the real compose window, bullets, headings. Claude tested typing, lists and headings with NVDA's log, but couldn't press routing keys.
-- Bold and italic: the user pointed out they're more common in email than headings, and agreed they're worth adding once changes resume. Proposed design, not built: Markdown-style marks, `**bold**` and `*italic*` or `_italic_`. Control+B / Control+I wrap the selection, or the word at the caret, and unwrap it if pressed again. A mark only counts when it touches a word on the inside and has a space, punctuation or line edge outside, so "5*3" and "my_report_final" stay plain. A line starting with "* " stays a bullet. No underline: email has no standard mark for it, and it looks like a link. NVDA will say "star star" around bold words. Confirm with the user before building.
+- Bold and italic: undecided. The user asked why they were dropped, since they're more common in email than headings, but hasn't decided whether they want them, and said to hold off. Don't build or push for it; wait for the user to bring it up. Design Claude described, only for reference if they ask for it: Markdown-style marks, `**bold**` and `*italic*` or `_italic_`. Control+B / Control+I wrap the selection, or the word at the caret, and unwrap it if pressed again. A mark only counts when it touches a word on the inside and has a space, punctuation or line edge outside, so "5*3" and "my_report_final" stay plain. A line starting with "* " stays a bullet. No underline: email has no standard mark for it, and it looks like a link. NVDA will say "star star" around bold words.
 - Not yet verified: a formatted test email sent from the latest build, as the recipient sees it, and whether the Medical and IHS inboxes match Gmail's Primary tab.
 - Once, with the app closed, Control+Alt+Shift+G didn't start it. The shortcut, its key and the exe were all fine. Cause unknown (Windows sometimes drops shortcut keys). Ask whether it happens again.
 - Settings may be back at their defaults (see "Where the app's data lives"). Offer to restore them if anything in Settings sounds reset.
@@ -27,7 +27,7 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 - Show exactly Gmail's Primary tab: query `in:inbox category:primary`. Never add Promotions or Social. Excluding category labels instead hides real Primary mail. The whole inbox is an opt-in checkbox per account.
 - Attachments save straight to the regular Downloads folder.
 - Sent mail with no reply shows in the inbox as a one-message "Awaiting reply" thread.
-- Compose headings are Ctrl+Alt+1 to 5, with Ctrl+Alt+0 for normal text. Lists are Ctrl+Shift+8 and 7. Bold, italic and underline were dropped with the plain body; bold and italic may come back as marks (see "Open questions").
+- Compose headings are Ctrl+Alt+1 to 5, with Ctrl+Alt+0 for normal text. Lists are Ctrl+Shift+8 and 7. Bold, italic and underline were dropped with the plain body. Whether to bring back bold and italic as marks is the user's call, still undecided (see "Open questions").
 - Braille stability comes first, then bullets showing while typing, then headings labelled. The user would rather have plain text than an unstable box.
 - Push to GitHub after each round of changes, using git, never Claude in Chrome.
 - Test thoroughly before handing over. The user tests with NVDA and the Q40.
