@@ -6,7 +6,7 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 - All features from the original plan are built: inbox, thread and message views, compose with formatting and attachments, autocomplete, multiple accounts, search, archive/trash/star, downloads, "awaiting reply" reminders, settings.
 - Three Gmail accounts are linked: Personal, Medical, IHS.
 - The latest build is installed at `src\GmailReader\bin\Debug\net8.0-windows\GmailReader.exe`.
-- Branch hotkey-and-accessible-editor adds the open-from-anywhere hotkey and the desktop shortcut, which Claude tested (the key brought the app forward from Notepad; a second launch reused the open copy). The user hasn't commented on them yet. It also contains the reverted WebView2 editor experiment. It's committed locally. Pushing it was blocked once, so check `git status` and push and merge it to main if that hasn't happened yet.
+- Branch hotkey-and-accessible-editor adds the open-from-anywhere hotkey and the desktop shortcut, which Claude tested (the key brought the app forward from Notepad; a second launch reused the open copy). The user hasn't commented on them yet. It also contains the reverted WebView2 editor experiment. It's pushed to GitHub but not merged to main. Merge it once the user is happy with the hotkey.
 - Not yet verified by the user: a fresh formatted test email (headings, lists) sent from the latest build, and whether the Medical and IHS inboxes match Gmail's Primary tab.
 
 ## User preferences
