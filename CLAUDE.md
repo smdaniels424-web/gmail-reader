@@ -2,21 +2,25 @@
 
 An accessible multi-account Gmail client for Windows, built for a user who reads with NVDA speech and a Mantis Q40 braille display. Everything must work from the keyboard alone, with plain native WinForms controls. See README.md for the full key list.
 
-## Status (2026-12-07)
+## About the user
+- Blind, uses NVDA and a Q40 braille display, and is not a programmer. Explain in plain language, and never ask them to look at something on screen.
+- Wants tools as simple as possible: hotkeys, fixes applied automatically, Control+Z to undo, no review popups.
+- Keyboard focus is easy to lose across windows. When a step needs them in another program, check the screen yourself first, give one small step at a time, and tell them exactly what NVDA should say when they're in the right place.
+
+## Status (end of 2026-12-07)
 - All features from the original plan are built: inbox, thread and message views, compose with formatting and attachments, autocomplete, multiple accounts, search, archive/trash/star, downloads, "awaiting reply" reminders, settings.
 - Three Gmail accounts are linked: Personal, Medical, IHS.
-- The latest build is installed at `src\GmailReader\bin\Debug\net8.0-windows\GmailReader.exe`.
-- Branch hotkey-and-accessible-editor adds the open-from-anywhere hotkey and the desktop shortcut, which Claude tested (the key brought the app forward from Notepad; a second launch reused the open copy). The user hasn't commented on them yet. It also contains the reverted WebView2 editor experiment. It's pushed to GitHub but not merged to main. Merge it once the user is happy with the hotkey.
-- The same branch has the message body width fix (commit e23591a, see below). The fixed build is installed in bin\Debug. Claude checked it with NVDA's log: full lines are spoken and shown in braille. The user hasn't tried it yet. Ask how plain typing feels before starting on headings and lists again.
-- Not yet verified by the user: a fresh formatted test email (headings, lists) sent from the latest build, and whether the Medical and IHS inboxes match Gmail's Primary tab.
-
-## Proofreading (Control+P in compose, added 2026-12-07)
-- Sends the whole body, plus the subject for new messages only (`draft.ThreadId is null`), to Claude and applies the fixes with no review step. The user wants no popup; only a spoken count ("Fixed 3 mistakes").
-- Runs on the user's Claude subscription through Claude Code's print mode (`Proofread/ClaudeCode.cs`), by the user's choice over an API key. Model `opus`, effort `low`, no tools, empty temp working folder, `--json-schema` for the answer. It uses `%USERPROFILE%\.local\bin\claude.exe` if present, else the newest copy the desktop app keeps under `%LOCALAPPDATA%\Claude-Data\*\claude-code`. Claude Code must be signed in (`claude auth login`).
-- Unlike the Proofreader app, privacy isn't a concern here: emails may go to Claude. Accuracy matters more: fix real mistakes using the context, but leave slang, casual wording and run-ons alone (`Proofread/ProofreadPrompt.cs`).
-- Fixes are applied word by word (`TextDiff`, `RichTextEditor.ApplyChanges`) inside one TOM edit collection, so formatting survives and one Control+Z undoes them all. The subject uses `TextBox.Paste` so its own Control+Z works. Answers that change the line count or too many words are refused.
-- Status: Claude Code was signed in on 2026-12-07 (credentials in `%USERPROFILE%\.claude`). A real proofread takes about 2 to 5 seconds. `LiveProofreadFixesASloppyEmail` runs the real round trip when `GMAILREADER_LIVE_PROOFREAD=1` is set. The user hasn't tried Control+P in the app yet, and Claude couldn't drive the app's window to try it (the user declined screen control of Gmail Reader).
-- Signing in again, if ever needed: run `claude.exe auth login` in a Terminal tab. Don't use "Continue with Google": its account box isn't reachable from the keyboard, and clicking it crashed Chrome twice. Use the email box instead. The user's keyboard stays in the Claude app when Chrome opens; Windows+6 (Chrome's taskbar spot then) got them into Chrome.
+- All of today's work is on branch `hotkey-and-accessible-editor`, pushed to GitHub, not merged to main. The user isn't happy enough to merge yet; ask what still bothers them before merging. The branch has:
+  - The open-from-anywhere key (Control+Alt+Shift+G) and the desktop shortcut.
+  - The message body width fix (see below).
+  - Control+P proofreading (see below). The user's first test of it was positive.
+  - The reverted WebView2 editor experiment, in history only.
+- The latest build is installed at `src\GmailReader\bin\Debug\net8.0-windows\GmailReader.exe`. The user now starts it from the desktop shortcut.
+- Open questions for the user:
+  - Once, with the app closed, Control+Alt+Shift+G didn't start it. The shortcut, its key and the exe were all fine, and the app didn't crash. Cause unknown (Windows sometimes drops shortcut keys). Ask whether it happens again.
+  - How plain typing in the compose body feels after the width fix, before going back to headings and lists.
+  - Settings may be back at their defaults (see "Where the app's data lives"). Offer to restore them if anything in Settings sounds reset.
+  - Not yet verified: a formatted test email (headings, lists) sent from the latest build, and whether the Medical and IHS inboxes match Gmail's Primary tab.
 
 ## User preferences
 - Show exactly Gmail's Primary tab: query `in:inbox category:primary`. Never add Promotions or Social. Excluding category labels instead hides real Primary mail. The whole inbox is an opt-in checkbox per account.
@@ -26,42 +30,57 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 - Push to GitHub after each round of changes, using git, never Claude in Chrome.
 - Test thoroughly before handing over. The user tests with NVDA and the Q40.
 
-## Claude app sandbox trap (found 2026-12-07)
-Programs Claude starts (from the PowerShell tool or a Terminal tab, even with Start-Process) run inside the Claude app's package, and their `%APPDATA%` writes go to `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming`. Until 2026-12-07 Gmail Reader had only ever been started that way, so all its data (accounts, tokens, contacts) lived there. When the user started it from the desktop shortcut, it found no accounts. The data was copied to the real `%APPDATA%\GmailReader` (nothing overwritten; the package copy is still there, and its settings.json, from 4:14 PM, wasn't copied because a new one already existed).
-- To start the app for the user, launch it through Explorer (`explorer.exe <path to exe>`), never directly.
-- To read or change the real `%APPDATA%`, put the commands in a .cmd file and run `explorer.exe <file>.cmd`; have it write its output to a file under `C:\Users\Sarah\Projects`.
-- The sandbox's own view of `%APPDATA%\GmailReader` shows the package copy, not the real one.
+## Proofreading (Control+P in compose)
+- Sends the whole body, plus the subject for new messages only (`draft.ThreadId is null`), to Claude and applies the fixes with no review step. Only a spoken result: "Proofreading", then "Fixed 3 mistakes" or "No mistakes found".
+- Runs on the user's Claude subscription through Claude Code's print mode (`Proofread/ClaudeCode.cs`), by the user's choice over an API key. Model `opus`, effort `low`, no tools, an empty temp working folder, `--json-schema` for the answer. It uses `%USERPROFILE%\.local\bin\claude.exe` if present (not installed now), else the newest copy the Claude desktop app keeps under `%LOCALAPPDATA%\Claude-Data\*\claude-code`.
+- Claude Code was signed in on 2026-12-07 (credentials in `%USERPROFILE%\.claude`). A proofread takes about 2 to 5 seconds.
+- Unlike the user's separate Proofreader app (novels, local model only), privacy isn't a concern here: emails may go to Claude. Accuracy matters more: fix real mistakes using the context, but leave slang, casual wording and run-ons alone (`Proofread/ProofreadPrompt.cs`).
+- Fixes are applied word by word (`TextDiff`, `RichTextEditor.ApplyChanges`) inside one TOM edit collection, so formatting survives and one Control+Z undoes them all. The subject uses `TextBox.Paste` so its own Control+Z works. Answers that change the line count or too many words are refused, and nothing changes if the message was edited while Claude worked.
+- Tests: `ProofreadTests.cs`. `LiveProofreadFixesASloppyEmail` calls the real Claude only when `GMAILREADER_LIVE_PROOFREAD=1` is set.
+- If Claude Code ever needs signing in again: run `claude.exe auth login` in a Terminal tab. It opens Chrome. Have the user sign in with the email box, not "Continue with Google": Google's account box can't be reached from the keyboard, and clicking it crashed Chrome twice. The user's keyboard stays in the Claude app when Chrome opens; Windows+6 (Chrome's taskbar spot at the time) got them into Chrome.
+
+## Where the app's data lives (Claude app sandbox trap)
+- Data is in the real `%APPDATA%\GmailReader`: accounts.json, client_secret.json (never commit it), DPAPI-encrypted tokens, contacts.bin, dismissed.json, settings.json.
+- Programs Claude starts, from the PowerShell tool or a Terminal tab, even with Start-Process, run inside the Claude app's package. Their `%APPDATA%` reads and writes go to `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming`, and the sandbox's own view of `%APPDATA%\GmailReader` shows that copy, not the real one.
+- Until 2026-12-07 Gmail Reader had only ever been started that way, so all its data lived in the package folder. When the user started it from the desktop shortcut it found no accounts. The data was copied to the real folder without overwriting anything. The old copy is still in the package folder, including its older settings.json, which wasn't copied because a fresh one already existed.
+- To start the app for the user, launch it through Explorer: `explorer.exe <path to exe>`.
+- To read or change the real `%APPDATA%`, put the commands in a .cmd file, run `explorer.exe <file>.cmd`, and have it write its output to a file under `C:\Users\Sarah\Projects`. Delete those files afterwards.
+- `--sample` copies are safe to start directly: they use made-up data and save nothing.
 
 ## Build, test, push
 - The .NET 8 SDK is per-user at `%LOCALAPPDATA%\Microsoft\dotnet`.
 - The user usually has the app open, which locks bin\Debug. Build and test elsewhere:
   `dotnet test tests\GmailReader.Tests --artifacts-path $env:TEMP\gmailreader-dev`
-  Ask before closing the app to install a build to the normal location.
+  Ask before closing the app to install a build to the normal location, then restart it through Explorer.
 - Git and gh are installed but not on PATH. Run this first:
   `$env:PATH = "$env:LOCALAPPDATA\Programs\MinGit\cmd;$env:LOCALAPPDATA\Programs\GitHubCLI\bin;$env:PATH"`
-  gh is logged in as smdaniels424-web. Write commit messages to a temp file and use `git commit -F`.
+  gh is logged in as smdaniels424-web. Write commit messages to a file inside `.git\` and use `git commit -F`.
 - Repo: github.com/smdaniels424-web/gmail-reader (public). index.html and privacy.html at the root are the Google sign-in homepage and privacy policy, served by GitHub Pages. Don't remove them.
 
 ## Google and Gmail API
-- Cloud project gmail-reader-517015, "In production" but unverified. The client file is `%APPDATA%\GmailReader\client_secret.json` (never commit it). Tokens are DPAPI-encrypted in `%APPDATA%\GmailReader`.
+- Cloud project gmail-reader-517015, "In production" but unverified.
 - Quota is only 6,000 units per minute per user. Avoid restarting the app back-to-back, and don't add bulk fetches. The thread cache, backoff and one-minute retry exist because of this.
 
 ## Code pointers
 - Inbox query: `Gmail/GmailAccount.cs` (`PrimaryInboxQuery`, `InboxQuery`).
-- Lists and hotkeys: `MainForm.cs`. Message detail: `MessageForm.cs`. Compose: `Compose/`.
+- Lists and hotkeys: `MainForm.cs`. Message detail: `MessageForm.cs`. Compose: `Compose/`. Proofreading: `Proofread/`.
 - Body editor: `Compose/RichTextEditor.cs` (TOM via RichTextBox). See "Open problem" below before changing it.
-- Open-from-anywhere key: `AppHotkey.cs` (default Control+Alt+Shift+G, set in Settings), `DesktopShortcut.cs` (same key on the desktop shortcut, so it starts the app when it isn't running), single instance in `Program.cs`.
+- Open-from-anywhere key: `AppHotkey.cs` (default Control+Alt+Shift+G, set in Settings), `DesktopShortcut.cs` (same key on the desktop shortcut, so it starts the app when it isn't running), single instance in `Program.cs`. Sample mode skips the key and the single-instance check.
 - List item text: `Text/ItemText.cs`. HTML to readable text: `Text/HtmlToText.cs`.
-- Run with `--sample` for fake data without signing in.
-- To check the running app, read its list items through UI Automation from PowerShell.
 
-## Fixed 2026-12-07 evening: the message body was only 100 pixels wide
-The compose window's TableLayoutPanel placed controls in the next free cell, and it skips hidden controls (Bcc, suggestions). Subject and the body slid into the narrow label column, so the body wrapped every two or three words. NVDA reads rich edit lines as screen lines, so arrowing and braille gave two-word fragments. This was true of the original box too, and it's very likely the real cause of the WebView2 "each word on its own line" report below. Every compose row now has explicit cells. `ComposeLayoutTests` guards this. Sample mode can now open compose to try the editor (the compose window still refuses to send from sample accounts).
-- How it was found: NVDA restarted with `nvda.exe -r --log-level=12 -f %TEMP%\nvdaio.log` logs every spoken string and braille region. Drive the app with SendKeys from PowerShell, read the log, then restart NVDA with plain `nvda.exe -r` and delete the log. A log path under the long Claude scratchpad folder doesn't work; use a short path.
-- The scripts are in `tools\`: `drive.ps1 -Exe <GmailReader.exe> -Log %TEMP%\nvdaio.log` types into the body of a `--sample` copy and prints what NVDA spoke and brailled; `measure.ps1 -Exe <GmailReader.exe>` prints each compose field's on-screen bounds. Run them on a test build (the `--artifacts-path` output), not the user's open copy. PowerShell 5.1 can't run scripts from very long paths, so copy them to a short folder if needed.
+## Checking the app yourself
+- Run with `--sample` for fake data without signing in. Compose opens in sample mode but refuses to send.
+- Read the running app's list items and fields through UI Automation from PowerShell.
+- NVDA's log shows what was spoken and brailled: restart NVDA with `nvda.exe -r --log-level=12 -f %TEMP%\nvdaio.log`, drive the app, read the log, then restart NVDA with plain `nvda.exe -r` and delete the log. Use a short log path; one under the long Claude scratchpad folder doesn't work.
+- `tools\drive.ps1 -Exe <GmailReader.exe> -Log %TEMP%\nvdaio.log` types into the compose body of a `--sample` copy and prints what NVDA spoke and brailled. `tools\measure.ps1 -Exe <GmailReader.exe>` prints each compose field's on-screen bounds. Run them on a test build (the `--artifacts-path` output), not the user's open copy. PowerShell 5.1 can't run scripts from very long paths; copy them to a short folder if needed.
+- SendKeys only reaches the app when Windows lets it come to the front. On 2026-12-07, with Chrome in front, the keys went to Chrome instead. Check that the app is in front before typing, and stop if it isn't.
+- Screen control of Gmail Reader (computer use) was declined by the user on 2026-12-07; ask before trying again.
+
+## Fixed 2026-12-07: the message body was only 100 pixels wide
+The compose window's TableLayoutPanel placed controls in the next free cell, and it skips hidden controls (Bcc, suggestions). Subject and the body slid into the narrow label column, so the body wrapped every two or three words. NVDA reads rich edit lines as screen lines, so arrowing and braille gave two-word fragments. This was true of the original box too, and it's very likely the real cause of the WebView2 "each word on its own line" report below. Every compose row now has explicit cells. `ComposeLayoutTests` guards this. Claude checked the fix with NVDA's log: full lines are spoken and shown in braille.
 - Revisit the heading and list findings below with the full-width box. The short braille line after a heading may also have been this bug.
 
-## Open problem: headings and lists in the compose body (as of 2026-12-07)
+## Open problem: headings and lists in the compose body
 The user's complaint with the RichTextBox body: NVDA doesn't read headings or bullets back the way Word does, or reads them in the wrong spot. Bullets don't show after "Bulleted list" is announced. After adding a heading, only about 10 of the Q40's 40 braille cells are used, so there's a lot of panning. The emails that arrive are formatted correctly. The problem is only what the user hears and feels while typing.
 - Cause, from NVDA's source: NVDA's rich edit support (TOM) reports only font name, size, bold and so on, never heading levels or lists. Rich edit bullets are drawn, not part of the text, so NVDA can't show them. The short braille line after a heading is most likely the large heading font together with NVDA's rich edit line handling. This wasn't confirmed.
 - Tried and rolled back, on branch hotkey-and-accessible-editor (commits fd47a2d, d7ccf47; the code is still in history): an Edge WebView2 editor (`HtmlEditor.cs` and `editor.html`).
