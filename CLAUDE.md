@@ -9,29 +9,25 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 - Wants tools as simple as possible: hotkeys, fixes applied automatically, Control+Z to undo, no review popups.
 - Keyboard focus is easy to lose across windows. When a step needs them in another program, check the screen yourself first, give one small step at a time, and tell them exactly what NVDA should say when they're in the right place.
 
-## Status (night of 2026-12-08)
-- The compose body is now a plain TextBox (`Compose/PlainTextEditor.cs`) instead of the RichTextBox. See "Compose body" below. Built, tested with the NVDA log, installed and pushed while the user slept; the user hasn't tried it yet. Ask how it feels, especially routing, lists and headings.
-
-## Status (end of 2026-12-07)
-- All features from the original plan are built: inbox, thread and message views, compose with formatting and attachments, autocomplete, multiple accounts, search, archive/trash/star, downloads, "awaiting reply" reminders, settings.
+## Status (2026-12-08)
+- All features from the original plan are built: inbox, thread and message views, compose with headings, lists and attachments, autocomplete, multiple accounts, search, archive/trash/star, downloads, "awaiting reply" reminders, settings, Control+P proofreading, the open-from-anywhere key and desktop shortcut.
 - Three Gmail accounts are linked: Personal, Medical, IHS.
-- All of today's work is on branch `hotkey-and-accessible-editor`, pushed to GitHub, not merged to main. The user isn't happy enough to merge yet; ask what still bothers them before merging. The branch has:
-  - The open-from-anywhere key (Control+Alt+Shift+G) and the desktop shortcut.
-  - The message body width fix (see below).
-  - Control+P proofreading (see below). The user's first test of it was positive.
-  - The reverted WebView2 editor experiment, in history only.
-- The latest build is installed at `src\GmailReader\bin\Debug\net8.0-windows\GmailReader.exe`. The user now starts it from the desktop shortcut.
-- Open questions for the user:
-  - Once, with the app closed, Control+Alt+Shift+G didn't start it. The shortcut, its key and the exe were all fine, and the app didn't crash. Cause unknown (Windows sometimes drops shortcut keys). Ask whether it happens again.
-  - How plain typing in the compose body feels after the width fix, before going back to headings and lists.
-  - Settings may be back at their defaults (see "Where the app's data lives"). Offer to restore them if anything in Settings sounds reset.
-  - Not yet verified: a formatted test email (headings, lists) sent from the latest build, and whether the Medical and IHS inboxes match Gmail's Primary tab.
+- All recent work is on branch `hotkey-and-accessible-editor`, pushed to GitHub, not merged to main. Latest commit 7688bfe: the compose body is now a plain TextBox with line marks (see "Compose body" below). Ask what still bothers the user before merging.
+- The latest build is installed at `src\GmailReader\bin\Debug\net8.0-windows\GmailReader.exe`. The user starts it from the desktop shortcut.
+- The user asked to hold off on changes at the end of 2026-12-08. Next session: ask how the plain body feels before changing anything.
+
+## Open questions for the user
+- How the plain-text body feels with the Q40: routing in the real compose window, bullets, headings. Claude tested typing, lists and headings with NVDA's log, but couldn't press routing keys.
+- Bold and italic: the user pointed out they're more common in email than headings, and agreed they're worth adding once changes resume. Proposed design, not built: Markdown-style marks, `**bold**` and `*italic*` or `_italic_`. Control+B / Control+I wrap the selection, or the word at the caret, and unwrap it if pressed again. A mark only counts when it touches a word on the inside and has a space, punctuation or line edge outside, so "5*3" and "my_report_final" stay plain. A line starting with "* " stays a bullet. No underline: email has no standard mark for it, and it looks like a link. NVDA will say "star star" around bold words. Confirm with the user before building.
+- Not yet verified: a formatted test email sent from the latest build, as the recipient sees it, and whether the Medical and IHS inboxes match Gmail's Primary tab.
+- Once, with the app closed, Control+Alt+Shift+G didn't start it. The shortcut, its key and the exe were all fine. Cause unknown (Windows sometimes drops shortcut keys). Ask whether it happens again.
+- Settings may be back at their defaults (see "Where the app's data lives"). Offer to restore them if anything in Settings sounds reset.
 
 ## User preferences
 - Show exactly Gmail's Primary tab: query `in:inbox category:primary`. Never add Promotions or Social. Excluding category labels instead hides real Primary mail. The whole inbox is an opt-in checkbox per account.
 - Attachments save straight to the regular Downloads folder.
 - Sent mail with no reply shows in the inbox as a one-message "Awaiting reply" thread.
-- Compose headings are Ctrl+Alt+1 to 5, with Ctrl+Alt+0 for normal text. Lists are Ctrl+Shift+8 and 7. Bold, italic and underline were dropped with the plain body.
+- Compose headings are Ctrl+Alt+1 to 5, with Ctrl+Alt+0 for normal text. Lists are Ctrl+Shift+8 and 7. Bold, italic and underline were dropped with the plain body; bold and italic may come back as marks (see "Open questions").
 - Braille stability comes first, then bullets showing while typing, then headings labelled. The user would rather have plain text than an unstable box.
 - Push to GitHub after each round of changes, using git, never Claude in Chrome.
 - Test thoroughly before handing over. The user tests with NVDA and the Q40.
@@ -86,7 +82,6 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 
 ## Fixed 2026-12-07: the message body was only 100 pixels wide
 The compose window's TableLayoutPanel placed controls in the next free cell, and it skips hidden controls (Bcc, suggestions). Subject and the body slid into the narrow label column, so the body wrapped every two or three words. NVDA reads rich edit lines as screen lines, so arrowing and braille gave two-word fragments. This was true of the original box too, and it's very likely the real cause of the WebView2 "each word on its own line" report below. Every compose row now has explicit cells. `ComposeLayoutTests` guards this. Claude checked the fix with NVDA's log: full lines are spoken and shown in braille.
-- Revisit the heading and list findings below with the full-width box. The short braille line after a heading may also have been this bug.
 
 ## Compose body: plain TextBox with line marks (2026-12-08)
 - Why: braille cursor routing. On 2026-12-08 the user compared a RichTextBox and a plain TextBox side by side with the Q40. The NVDA log showed most routing presses in the RichTextBox did nothing, and every one in the TextBox moved the caret. From NVDA's source: for a plain Edit box NVDA converts the braille cell to an offset by arithmetic and sends EM_SETSEL. For rich edit it goes through TOM across processes and finds the spot by a binary search with text comparisons (generic `moveToCodepointOffset`), then sets the TOM selection without scrolling. Don't go back to a rich edit or web editor for the body.
@@ -103,7 +98,5 @@ The user's complaint with the RichTextBox body: NVDA doesn't read headings or bu
   - First version: a contenteditable div inside a page. NVDA went into browse mode, braille showed "message body edt", Enter behaved badly, and "end" (end of the edit field) appeared after the text.
   - Second version: the whole page in designMode, so NVDA stays in focus mode. The user then reported that each word seemed to sit on its own line and needed arrowing to review. The DOM was fine: typing real keys "Hello there my friend" gave a single `<div>Hello there my friend</div>`. So the split is in how NVDA or Chromium's accessibility reports lines for a designMode document, most likely NVDA's compound text treating pieces as separate lines. This wasn't diagnosed further.
   - The user asked for the original text box back. Don't retry WebView2 without a clear plan, and have the user test a small prototype before replacing the editor again.
-- Ideas not yet tried, while keeping the RichTextBox:
-  - Make the formatting part of the text, as Word's braille shows it: for example, insert a real "• " or "1. " at the start of list lines instead of rich edit bullets, and keep heading lines at the normal font size, marking them with bold plus a paragraph style, so the braille line isn't cut short.
-  - Announce the line's heading level or list on arrow movement through the app's own speech (nvdaControllerClient).
+- The RichTextBox was then replaced by the plain TextBox (see "Compose body"), mainly because braille routing failed in it.
 - The user wants to stay in focus mode always, with a plain box like Word. No browse mode.
