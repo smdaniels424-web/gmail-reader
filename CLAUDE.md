@@ -7,6 +7,7 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 - Three Gmail accounts are linked: Personal, Medical, IHS.
 - The latest build is installed at `src\GmailReader\bin\Debug\net8.0-windows\GmailReader.exe`.
 - Branch hotkey-and-accessible-editor adds the open-from-anywhere hotkey and the desktop shortcut, which Claude tested (the key brought the app forward from Notepad; a second launch reused the open copy). The user hasn't commented on them yet. It also contains the reverted WebView2 editor experiment. It's pushed to GitHub but not merged to main. Merge it once the user is happy with the hotkey.
+- The same branch has the message body width fix (commit e23591a, see below). The fixed build is installed in bin\Debug. Claude checked it with NVDA's log: full lines are spoken and shown in braille. The user hasn't tried it yet. Ask how plain typing feels before starting on headings and lists again.
 - Not yet verified by the user: a fresh formatted test email (headings, lists) sent from the latest build, and whether the Medical and IHS inboxes match Gmail's Primary tab.
 
 ## User preferences
@@ -43,6 +44,7 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 ## Fixed 2026-12-07 evening: the message body was only 100 pixels wide
 The compose window's TableLayoutPanel placed controls in the next free cell, and it skips hidden controls (Bcc, suggestions). Subject and the body slid into the narrow label column, so the body wrapped every two or three words. NVDA reads rich edit lines as screen lines, so arrowing and braille gave two-word fragments. This was true of the original box too, and it's very likely the real cause of the WebView2 "each word on its own line" report below. Every compose row now has explicit cells. `ComposeLayoutTests` guards this. Sample mode can now open compose to try the editor (the compose window still refuses to send from sample accounts).
 - How it was found: NVDA restarted with `nvda.exe -r --log-level=12 -f %TEMP%\nvdaio.log` logs every spoken string and braille region. Drive the app with SendKeys from PowerShell, read the log, then restart NVDA with plain `nvda.exe -r` and delete the log. A log path under the long Claude scratchpad folder doesn't work; use a short path.
+- The scripts are in `tools\`: `drive.ps1 -Exe <GmailReader.exe> -Log %TEMP%\nvdaio.log` types into the body of a `--sample` copy and prints what NVDA spoke and brailled; `measure.ps1 -Exe <GmailReader.exe>` prints each compose field's on-screen bounds. Run them on a test build (the `--artifacts-path` output), not the user's open copy. PowerShell 5.1 can't run scripts from very long paths, so copy them to a short folder if needed.
 - Revisit the heading and list findings below with the full-width box. The short braille line after a heading may also have been this bug.
 
 ## Open problem: headings and lists in the compose body (as of 2026-12-07)
