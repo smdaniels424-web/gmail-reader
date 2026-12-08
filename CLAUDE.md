@@ -2,6 +2,8 @@
 
 An accessible multi-account Gmail client for Windows, built for a user who reads with NVDA speech and a Mantis Q40 braille display. Everything must work from the keyboard alone, with plain native WinForms controls. See README.md for the full key list.
 
+**Before starting, restarting or installing the real app, read "Where the app's data lives" below.** Starting it the wrong way makes the user's accounts seem to disappear.
+
 ## About the user
 - Blind, uses NVDA and a Q40 braille display, and is not a programmer. Explain in plain language, and never ask them to look at something on screen.
 - Wants tools as simple as possible: hotkeys, fixes applied automatically, Control+Z to undo, no review popups.
@@ -43,7 +45,7 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 - Data is in the real `%APPDATA%\GmailReader`: accounts.json, client_secret.json (never commit it), DPAPI-encrypted tokens, contacts.bin, dismissed.json, settings.json.
 - Programs Claude starts, from the PowerShell tool or a Terminal tab, even with Start-Process, run inside the Claude app's package. Their `%APPDATA%` reads and writes go to `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming`, and the sandbox's own view of `%APPDATA%\GmailReader` shows that copy, not the real one.
 - Until 2026-12-07 Gmail Reader had only ever been started that way, so all its data lived in the package folder. When the user started it from the desktop shortcut it found no accounts. The data was copied to the real folder without overwriting anything. The old copy is still in the package folder, including its older settings.json, which wasn't copied because a fresh one already existed.
-- To start the app for the user, launch it through Explorer: `explorer.exe <path to exe>`.
+- **Rule: never start the real app (without `--sample`) directly** with Start-Process, `&`, or a command in a Terminal tab. That copy can't see the user's accounts, shows "No Gmail accounts linked", and holds the single-instance lock, so the user's own shortcut then brings that broken copy forward. This is exactly what happened on 2026-12-07. Start it through Explorer instead: `explorer.exe <path to exe>`.
 - To read or change the real `%APPDATA%`, put the commands in a .cmd file, run `explorer.exe <file>.cmd`, and have it write its output to a file under `C:\Users\Sarah\Projects`. Delete those files afterwards.
 - `--sample` copies are safe to start directly: they use made-up data and save nothing.
 
