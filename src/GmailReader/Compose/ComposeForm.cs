@@ -64,8 +64,7 @@ public sealed partial class ComposeForm : Form
         suggestions = new ListBox { Dock = DockStyle.Fill, Height = 150, IntegralHeight = false, TabStop = false, AccessibleName = "Suggestions", Visible = false };
         suggestions.KeyDown += Suggestions_KeyDown;
         suggestions.DoubleClick += (_, _) => AcceptSuggestion();
-        layout.Controls.Add(new Label { AutoSize = true });
-        layout.Controls.Add(suggestions);
+        layout.Controls.Add(suggestions, 1, layout.RowStyles.Count);
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
         subjectBox = new TextBox { Dock = DockStyle.Fill, AccessibleName = "Subject", Text = draft.Subject };
@@ -84,9 +83,10 @@ public sealed partial class ComposeForm : Form
         AddButton(buttons, "&Send (Control+Enter)", () => _ = SendAsync());
         AddButton(buttons, "A&ttach files (Control+Shift+A)", AttachFiles);
         AddButton(buttons, "&Discard", ConfirmDiscard);
-        layout.Controls.Add(buttons);
+        layout.Controls.Add(buttons, 0, layout.RowStyles.Count);
         layout.SetColumnSpan(buttons, 2);
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowCount = layout.RowStyles.Count;
 
         suggestTimer.Tick += (_, _) => { suggestTimer.Stop(); UpdateSuggestions(); };
 
@@ -97,11 +97,16 @@ public sealed partial class ComposeForm : Form
     public bool Sent { get; private set; }
     public Account? SentFrom { get; private set; }
 
+    /// <summary>
+    /// Adds a label and its field as a new row. Cells are given explicitly: the table skips hidden controls
+    /// when it places them itself, which pushed the body into the narrow label column while Bcc was hidden.
+    /// </summary>
     static Label AddRow(TableLayoutPanel layout, string label, Control control, RowStyle? style = null)
     {
         var l = new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Top, Padding = new Padding(0, 4, 8, 0) };
-        layout.Controls.Add(l);
-        layout.Controls.Add(control);
+        int row = layout.RowStyles.Count;
+        layout.Controls.Add(l, 0, row);
+        layout.Controls.Add(control, 1, row);
         layout.RowStyles.Add(style ?? new RowStyle(SizeType.AutoSize));
         return l;
     }

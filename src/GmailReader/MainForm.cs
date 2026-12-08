@@ -678,7 +678,7 @@ public sealed class MainForm : Form
 
     void OpenCompose(Draft draft, IWin32Window owner)
     {
-        if (draft.From.Gmail is null) { Say("Sample accounts can't send mail."); return; }
+        // Sample accounts can open compose to try the editor; the compose window itself refuses to send from them.
         using var form = new ComposeForm(draft, accounts, contacts);
         form.ShowDialog(owner);
         if (!form.Sent || form.SentFrom is not { } sender) return;

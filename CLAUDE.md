@@ -40,6 +40,11 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 - Run with `--sample` for fake data without signing in.
 - To check the running app, read its list items through UI Automation from PowerShell.
 
+## Fixed 2026-12-07 evening: the message body was only 100 pixels wide
+The compose window's TableLayoutPanel placed controls in the next free cell, and it skips hidden controls (Bcc, suggestions). Subject and the body slid into the narrow label column, so the body wrapped every two or three words. NVDA reads rich edit lines as screen lines, so arrowing and braille gave two-word fragments. This was true of the original box too, and it's very likely the real cause of the WebView2 "each word on its own line" report below. Every compose row now has explicit cells. `ComposeLayoutTests` guards this. Sample mode can now open compose to try the editor (the compose window still refuses to send from sample accounts).
+- How it was found: NVDA restarted with `nvda.exe -r --log-level=12 -f %TEMP%\nvdaio.log` logs every spoken string and braille region. Drive the app with SendKeys from PowerShell, read the log, then restart NVDA with plain `nvda.exe -r` and delete the log. A log path under the long Claude scratchpad folder doesn't work; use a short path.
+- Revisit the heading and list findings below with the full-width box. The short braille line after a heading may also have been this bug.
+
 ## Open problem: headings and lists in the compose body (as of 2026-12-07)
 The user's complaint with the RichTextBox body: NVDA doesn't read headings or bullets back the way Word does, or reads them in the wrong spot. Bullets don't show after "Bulleted list" is announced. After adding a heading, only about 10 of the Q40's 40 braille cells are used, so there's a lot of panning. The emails that arrive are formatted correctly. The problem is only what the user hears and feels while typing.
 - Cause, from NVDA's source: NVDA's rich edit support (TOM) reports only font name, size, bold and so on, never heading levels or lists. Rich edit bullets are drawn, not part of the text, so NVDA can't show them. The short braille line after a heading is most likely the large heading font together with NVDA's rich edit line handling. This wasn't confirmed.
