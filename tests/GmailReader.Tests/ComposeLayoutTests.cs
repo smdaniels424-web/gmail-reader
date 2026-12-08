@@ -4,7 +4,7 @@ using GmailReader.Contacts;
 namespace GmailReader.Tests;
 
 /// <summary>
-/// The message body must fill the wide column. NVDA reads a rich edit box by its on-screen lines,
+/// The message body must fill the wide column. NVDA reads a text box by its on-screen lines,
 /// so a narrow body splits every sentence into two- or three-word lines when arrowing and in braille.
 /// </summary>
 [Collection("Editor windows")]
@@ -26,7 +26,7 @@ public class ComposeLayoutTests
                 var fields = AllControls(form).ToList();
                 var to = fields.Single(c => c.AccessibleName == "To");
                 var subject = fields.Single(c => c.AccessibleName == "Subject");
-                var body = fields.OfType<RichTextEditor>().Single();
+                var body = fields.OfType<PlainTextEditor>().Single();
 
                 Assert.Equal(to.Left, subject.Left);
                 Assert.Equal(to.Width, subject.Width);

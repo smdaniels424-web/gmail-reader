@@ -26,7 +26,7 @@ public sealed partial class ComposeForm : Form
     readonly TextBox toBox, ccBox, bccBox, subjectBox;
     readonly Label bccLabel, attachmentsLabel;
     readonly ListBox suggestions, attachmentList;
-    readonly RichTextEditor body;
+    readonly PlainTextEditor body;
     readonly System.Windows.Forms.Timer suggestTimer = new() { Interval = 250 };
 
     TextBox? suggestionsFor;
@@ -71,7 +71,7 @@ public sealed partial class ComposeForm : Form
         subjectBox = new TextBox { Dock = DockStyle.Fill, AccessibleName = "Subject", Text = draft.Subject };
         AddRow(layout, "Subject", subjectBox);
 
-        body = new RichTextEditor { Dock = DockStyle.Fill, AccessibleName = "Message body" };
+        body = new PlainTextEditor { Dock = DockStyle.Fill, AccessibleName = "Message body" };
         body.Announce += Say;
         AddRow(layout, "Message", body, new RowStyle(SizeType.Percent, 100));
 
@@ -330,7 +330,7 @@ public sealed partial class ComposeForm : Form
         if (proofreading) { Say("Still proofreading"); return; }
 
         bool checkSubject = draft.ThreadId is null && subjectBox.Text.Trim().Length > 0;
-        string bodyText = body.Text, subjectText = subjectBox.Text;
+        string bodyText = body.BodyText, subjectText = subjectBox.Text;
         if (bodyText.Trim().Length == 0 && !checkSubject) { Say("Nothing to proofread"); return; }
 
         proofreading = true;
@@ -356,7 +356,7 @@ public sealed partial class ComposeForm : Form
             newSubject = checkSubject ? (newSubject ?? subjectText).ReplaceLineEndings(" ").Trim() : subjectText;
             var subjectChanges = TextDiff.Changes(subjectText.Trim(), newSubject);
 
-            if (body.Text != bodyText || subjectBox.Text != subjectText)
+            if (body.BodyText != bodyText || subjectBox.Text != subjectText)
             {
                 Say("The message changed while proofreading. Press Control+P again.");
                 return;

@@ -15,6 +15,11 @@ Keys "Hello there my friend. This is a test." 1500
 Keys "{ENTER}" ; Keys "Second line here." 1500
 Keys "{UP}" 1200 ; Keys "{HOME}" ; Keys "{RIGHT}" ; Keys "{RIGHT}" ; Keys "^{RIGHT}" ; Keys "{END}" ; Keys "{DOWN}" 1200
 Keys "{LEFT}" ; Keys "{BACKSPACE}" 1000
+# Formatting marks: a heading, a bulleted list continued with Enter and ended with an empty item.
+Keys "{END}" ; Keys "{ENTER}" ; Keys "Plan" ; Keys "^%2" 1200
+Keys "{END}" ; Keys "{ENTER}" ; Keys "^+8" 1200 ; Keys "Milk" ; Keys "{ENTER}" 1200 ; Keys "Eggs" ; Keys "{ENTER}" 1200 ; Keys "{ENTER}" 1200
+Keys "Done" ; Keys "^{BACKSPACE}" 1000
+Keys "{UP}" 1200 ; Keys "{UP}" 1200 ; Keys "{UP}" 1200
 Start-Sleep 2
 $c = Get-Content $Log
 $c[$start..($c.Count - 1)] | Where-Object { $_ -match '^(Speaking|Braille regions|Input:|ERROR)' } | Get-Unique

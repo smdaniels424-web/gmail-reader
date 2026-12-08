@@ -77,31 +77,30 @@ public class ProofreadEditorTests
     }
 
     [Fact]
-    public void AppliesFixesKeepsFormattingAndUndoesInOneStep()
+    public void AppliesFixesKeepsMarksAndCaretAndUndoesInOneStep()
     {
-        var (fixedText, html, undone) = RunSta(() =>
+        var (fixedText, html, caretWord, undone) = RunSta(() =>
         {
             using var form = new Form();
-            var editor = new RichTextEditor();
+            var editor = new PlainTextEditor();
             form.Controls.Add(editor);
             form.CreateControl();
             _ = editor.Handle;
-            editor.Text = "Hi teh team\nThis si bold and verysweet.";
-            editor.Select(20, 4);
-            editor.ToggleBold(); // "bold"
-            editor.Select(0, 0);
+            editor.Text = "## Hi teh team\r\n• This si a list\r\nThe end is verysweet. Thanks";
+            editor.Select(editor.Text.IndexOf("Thanks"), 0);
             editor.ClearUndo();
 
-            const string corrected = "Hi the team\nThis is bold and very sweet.";
-            editor.ApplyChanges(TextDiff.Changes(editor.Text, corrected));
-            var result = (editor.Text, editor.Export().Html);
+            const string corrected = "## Hi the team\n• This is a list\nThe end is very sweet. Thanks";
+            editor.ApplyChanges(TextDiff.Changes(editor.BodyText, corrected));
+            var result = (editor.BodyText, editor.Export().Html, editor.Text[editor.SelectionStart..]);
             editor.Undo();
-            return (result.Text, result.Html, editor.Text);
+            return (result.BodyText, result.Item2, result.Item3, editor.BodyText);
         });
 
-        Assert.Equal("Hi the team\nThis is bold and very sweet.", fixedText);
-        Assert.Contains("<b>bold</b>", html);
-        Assert.Equal("Hi teh team\nThis si bold and verysweet.", undone);
+        Assert.Equal("## Hi the team\n• This is a list\nThe end is very sweet. Thanks", fixedText);
+        Assert.Contains("<h2>Hi the team</h2><ul><li>This is a list</li></ul>", html);
+        Assert.Equal("Thanks", caretWord);
+        Assert.Equal("## Hi teh team\n• This si a list\nThe end is verysweet. Thanks", undone);
     }
 
     /// <summary>

@@ -1,0 +1,224 @@
+using System.Runtime.InteropServices;
+using GmailReader.Compose;
+
+namespace GmailReader.Tests;
+
+/// <summary>
+/// Drives the message body the way a person does: shortcut keys, typed characters and Enter delivered as
+/// real Windows keyboard messages. Then checks the text, the caret and the HTML that would be sent.
+/// </summary>
+[Collection("Editor windows")] // open windows compete for focus, so these never run alongside each other
+public class PlainTextEditorTests
+{
+    const int WM_KEYDOWN = 0x0100, WM_CHAR = 0x0102, VK_RETURN = 0x0D;
+
+    [DllImport("user32.dll")]
+    static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+    static void Type(PlainTextEditor e, string text)
+    {
+        foreach (var c in text)
+        {
+            if (c == '\n') Enter(e);
+            else SendMessage(e.Handle, WM_CHAR, c, IntPtr.Zero);
+        }
+    }
+
+    /// <summary>Enter goes through the editor's own key handling (lists) and then to the control.</summary>
+    static void Enter(PlainTextEditor e)
+    {
+        var args = new KeyEventArgs(Keys.Enter);
+        typeof(PlainTextEditor).GetMethod("OnKeyDown", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(e, new object[] { args });
+        if (!args.SuppressKeyPress)
+        {
+            SendMessage(e.Handle, WM_KEYDOWN, VK_RETURN, IntPtr.Zero);
+            SendMessage(e.Handle, WM_CHAR, '\r', IntPtr.Zero);
+        }
+        Application.DoEvents();
+    }
+
+    static void Press(PlainTextEditor e, Keys keys)
+    {
+        var msg = new Message();
+        var args = new object[] { msg, keys };
+        bool handled = (bool)typeof(PlainTextEditor).GetMethod("ProcessCmdKey", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(e, args)!;
+        Assert.True(handled, $"{keys} wasn't handled");
+    }
+
+    /// <summary>Runs a session in a real window and returns what it produces.</summary>
+    static T Session<T>(Func<PlainTextEditor, List<string>, T> work)
+    {
+        T result = default!;
+        Exception? error = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                using var form = new Form { Width = 900, Height = 600 };
+                var editor = new PlainTextEditor { Dock = DockStyle.Fill };
+                var said = new List<string>();
+                editor.Announce += said.Add;
+                form.Controls.Add(editor);
+                form.Show();
+                editor.Focus();
+                result = work(editor, said);
+            }
+            catch (Exception e) { error = e; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (error is not null) throw new Exception("Editor session failed", error);
+        return result;
+    }
+
+    static string Html(Action<PlainTextEditor> session) => Session((e, _) => { session(e); return e.Export().Html; });
+
+    [Fact]
+    public void TypedMarksBecomeHeadingsAndLists()
+    {
+        var html = Html(e => Type(e, "## Plan\nHello there\n- One\nTwo\n\n1. First\nSecond\n\nThanks"));
+        Assert.Equal(
+            "<div dir=\"ltr\"><h2>Plan</h2><div>Hello there</div><ul><li>One</li><li>Two</li></ul>" +
+            "<ol><li>First</li><li>Second</li></ol><div>Thanks</div></div>", html);
+    }
+
+    [Fact]
+    public void EnterContinuesTheListWithARealBulletAndEndsItOnAnEmptyItem()
+    {
+        var (text, said) = Session((e, said) =>
+        {
+            Type(e, "List:\n");
+            Press(e, Keys.Control | Keys.Shift | Keys.D8);
+            Type(e, "One\nTwo\n\nAfter");
+            return (e.Text, said);
+        });
+        Assert.Equal("List:\r\n• One\r\n• Two\r\nAfter", text);
+        Assert.Equal(new[] { "Bulleted list", "List ended" }, said);
+    }
+
+    [Fact]
+    public void NumberedListCountsUp()
+    {
+        var text = Session((e, _) =>
+        {
+            Press(e, Keys.Control | Keys.Shift | Keys.D7);
+            Type(e, "First\nSecond\nThird\n\nDone");
+            return e.Text;
+        });
+        Assert.Equal("1. First\r\n2. Second\r\n3. Third\r\nDone", text);
+    }
+
+    [Fact]
+    public void HeadingKeysMarkTheLineAndKeepTheCaretInItsWords()
+    {
+        var (text, caret, said) = Session((e, said) =>
+        {
+            Type(e, "Hi Jane,\nAgenda for today");
+            e.Select(e.TextLength - 5, 0); // just before "today"
+            Press(e, Keys.Control | Keys.Alt | Keys.D3);
+            int afterHeading = e.SelectionStart;
+            Press(e, Keys.Control | Keys.Alt | Keys.D1); // changing the level replaces the mark
+            Press(e, Keys.Control | Keys.Alt | Keys.D0); // and normal text removes it
+            Press(e, Keys.Control | Keys.Alt | Keys.D2);
+            return (e.Text, afterHeading, said);
+        });
+        Assert.Equal("Hi Jane,\r\n## Agenda for today", text);
+        Assert.Equal("Hi Jane,\r\n### Agenda for ".Length, caret);
+        Assert.Equal(new[] { "Heading 3", "Heading 1", "Normal text", "Heading 2" }, said);
+    }
+
+    [Fact]
+    public void BulletKeyOverSeveralLinesAndOffAgain()
+    {
+        var (on, off) = Session((e, _) =>
+        {
+            Type(e, "Milk\nEggs\nBread");
+            e.SelectAll();
+            Press(e, Keys.Control | Keys.Shift | Keys.D8);
+            var on = e.Text;
+            Press(e, Keys.Control | Keys.Shift | Keys.D8);
+            return (on, e.Text);
+        });
+        Assert.Equal("• Milk\r\n• Eggs\r\n• Bread", on);
+        Assert.Equal("Milk\r\nEggs\r\nBread", off);
+    }
+
+    [Fact]
+    public void OneControlZUndoesAFormattingKey()
+    {
+        var text = Session((e, _) =>
+        {
+            Type(e, "Plan");
+            Press(e, Keys.Control | Keys.Alt | Keys.D2);
+            e.Undo();
+            return e.Text;
+        });
+        Assert.Equal("Plan", text);
+    }
+
+    [Fact]
+    public void ControlBackspaceDeletesTheWordBefore()
+    {
+        var text = Session((e, _) =>
+        {
+            Type(e, "Hello big world");
+            Press(e, Keys.Control | Keys.Back);
+            Press(e, Keys.Control | Keys.Back); // the space, then "big"
+            return e.Text;
+        });
+        Assert.Equal("Hello ", text);
+    }
+
+    [Fact]
+    public void EnterAtTheStartOfAListItemJustAddsALine()
+    {
+        var text = Session((e, _) =>
+        {
+            Type(e, "- One");
+            e.Select(0, 0);
+            Enter(e);
+            return e.Text;
+        });
+        Assert.Equal("\r\n- One", text);
+    }
+
+    [Fact]
+    public void FirstFocusDoesNotSelectEverything()
+    {
+        var length = Session((e, _) =>
+        {
+            var form = e.FindForm()!;
+            var other = new TextBox();
+            form.Controls.Add(other);
+            other.Focus();
+            e.Text = "Some text already there";
+            e.Focus();
+            return e.SelectionLength;
+        });
+        Assert.Equal(0, length);
+    }
+
+    [Fact]
+    public void ExportEscapesHtmlKeepsBlankLinesAndNumbersFromTheFirstItem()
+    {
+        var (html, text) = PlainTextEditor.Export("a < b & c\n\n3. Third\n4. Fourth\n# Title\n* Star");
+        Assert.Equal(
+            "<div dir=\"ltr\"><div>a &lt; b &amp; c</div><div><br></div><ol start=\"3\"><li>Third</li><li>Fourth</li></ol>" +
+            "<h1>Title</h1><ul><li>Star</li></ul></div>", html);
+        Assert.Equal("a < b & c\n\n3. Third\n4. Fourth\nTitle\n• Star", text);
+    }
+
+    [Theory]
+    [InlineData("#hashtag", PlainTextEditor.LineKind.Text)]
+    [InlineData("###### Six", PlainTextEditor.LineKind.Text)]
+    [InlineData("-5 degrees", PlainTextEditor.LineKind.Text)]
+    [InlineData("2026 was a year", PlainTextEditor.LineKind.Text)]
+    [InlineData("##### Five", PlainTextEditor.LineKind.Heading)]
+    [InlineData("12) Twelve", PlainTextEditor.LineKind.Number)]
+    [InlineData("• Item", PlainTextEditor.LineKind.Bullet)]
+    public void OnlyRealMarksCount(string line, PlainTextEditor.LineKind kind) =>
+        Assert.Equal(kind, PlainTextEditor.MarkOf(line).Kind);
+}

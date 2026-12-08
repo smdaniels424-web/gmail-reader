@@ -9,6 +9,9 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 - Wants tools as simple as possible: hotkeys, fixes applied automatically, Control+Z to undo, no review popups.
 - Keyboard focus is easy to lose across windows. When a step needs them in another program, check the screen yourself first, give one small step at a time, and tell them exactly what NVDA should say when they're in the right place.
 
+## Status (night of 2026-12-08)
+- The compose body is now a plain TextBox (`Compose/PlainTextEditor.cs`) instead of the RichTextBox. See "Compose body" below. Built, tested with the NVDA log, installed and pushed while the user slept; the user hasn't tried it yet. Ask how it feels, especially routing, lists and headings.
+
 ## Status (end of 2026-12-07)
 - All features from the original plan are built: inbox, thread and message views, compose with formatting and attachments, autocomplete, multiple accounts, search, archive/trash/star, downloads, "awaiting reply" reminders, settings.
 - Three Gmail accounts are linked: Personal, Medical, IHS.
@@ -28,7 +31,8 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 - Show exactly Gmail's Primary tab: query `in:inbox category:primary`. Never add Promotions or Social. Excluding category labels instead hides real Primary mail. The whole inbox is an opt-in checkbox per account.
 - Attachments save straight to the regular Downloads folder.
 - Sent mail with no reply shows in the inbox as a one-message "Awaiting reply" thread.
-- Compose headings are Ctrl+Alt+1 to 5, with Ctrl+Alt+0 for normal text.
+- Compose headings are Ctrl+Alt+1 to 5, with Ctrl+Alt+0 for normal text. Lists are Ctrl+Shift+8 and 7. Bold, italic and underline were dropped with the plain body.
+- Braille stability comes first, then bullets showing while typing, then headings labelled. The user would rather have plain text than an unstable box.
 - Push to GitHub after each round of changes, using git, never Claude in Chrome.
 - Test thoroughly before handing over. The user tests with NVDA and the Q40.
 
@@ -37,7 +41,7 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 - Runs on the user's Claude subscription through Claude Code's print mode (`Proofread/ClaudeCode.cs`), by the user's choice over an API key. Model `opus`, effort `low`, no tools, an empty temp working folder, `--json-schema` for the answer. It uses `%USERPROFILE%\.local\bin\claude.exe` if present (not installed now), else the newest copy the Claude desktop app keeps under `%LOCALAPPDATA%\Claude-Data\*\claude-code`.
 - Claude Code was signed in on 2026-12-07 (credentials in `%USERPROFILE%\.claude`). A proofread takes about 2 to 5 seconds.
 - Unlike the user's separate Proofreader app (novels, local model only), privacy isn't a concern here: emails may go to Claude. Accuracy matters more: fix real mistakes using the context, but leave slang, casual wording and run-ons alone (`Proofread/ProofreadPrompt.cs`).
-- Fixes are applied word by word (`TextDiff`, `RichTextEditor.ApplyChanges`) inside one TOM edit collection, so formatting survives and one Control+Z undoes them all. The subject uses `TextBox.Paste` so its own Control+Z works. Answers that change the line count or too many words are refused, and nothing changes if the message was edited while Claude worked.
+- Fixes are worked out word by word (`TextDiff`) and applied by `PlainTextEditor.ApplyChanges`, which pastes over just the stretch from the first change to the last, so one Control+Z undoes them all and the caret stays put. The prompt tells Claude to leave the line marks alone. The subject uses `TextBox.Paste` so its own Control+Z works. Answers that change the line count or too many words are refused, and nothing changes if the message was edited while Claude worked.
 - Tests: `ProofreadTests.cs`. `LiveProofreadFixesASloppyEmail` calls the real Claude only when `GMAILREADER_LIVE_PROOFREAD=1` is set.
 - If Claude Code ever needs signing in again: run `claude.exe auth login` in a Terminal tab. It opens Chrome. Have the user sign in with the email box, not "Continue with Google": Google's account box can't be reached from the keyboard, and clicking it crashed Chrome twice. The user's keyboard stays in the Claude app when Chrome opens; Windows+6 (Chrome's taskbar spot at the time) got them into Chrome.
 
@@ -68,7 +72,7 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 ## Code pointers
 - Inbox query: `Gmail/GmailAccount.cs` (`PrimaryInboxQuery`, `InboxQuery`).
 - Lists and hotkeys: `MainForm.cs`. Message detail: `MessageForm.cs`. Compose: `Compose/`. Proofreading: `Proofread/`.
-- Body editor: `Compose/RichTextEditor.cs` (TOM via RichTextBox). See "Open problem" below before changing it.
+- Body editor: `Compose/PlainTextEditor.cs`. Read "Compose body" below before changing it.
 - Open-from-anywhere key: `AppHotkey.cs` (default Control+Alt+Shift+G, set in Settings), `DesktopShortcut.cs` (same key on the desktop shortcut, so it starts the app when it isn't running), single instance in `Program.cs`. Sample mode skips the key and the single-instance check.
 - List item text: `Text/ItemText.cs`. HTML to readable text: `Text/HtmlToText.cs`.
 
@@ -84,9 +88,17 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 The compose window's TableLayoutPanel placed controls in the next free cell, and it skips hidden controls (Bcc, suggestions). Subject and the body slid into the narrow label column, so the body wrapped every two or three words. NVDA reads rich edit lines as screen lines, so arrowing and braille gave two-word fragments. This was true of the original box too, and it's very likely the real cause of the WebView2 "each word on its own line" report below. Every compose row now has explicit cells. `ComposeLayoutTests` guards this. Claude checked the fix with NVDA's log: full lines are spoken and shown in braille.
 - Revisit the heading and list findings below with the full-width box. The short braille line after a heading may also have been this bug.
 
-## Open problem: headings and lists in the compose body
+## Compose body: plain TextBox with line marks (2026-12-08)
+- Why: braille cursor routing. On 2026-12-08 the user compared a RichTextBox and a plain TextBox side by side with the Q40. The NVDA log showed most routing presses in the RichTextBox did nothing, and every one in the TextBox moved the caret. From NVDA's source: for a plain Edit box NVDA converts the braille cell to an offset by arithmetic and sends EM_SETSEL. For rich edit it goes through TOM across processes and finds the spot by a binary search with text comparisons (generic `moveToCodepointOffset`), then sets the TOM selection without scrolling. Don't go back to a rich edit or web editor for the body.
+- Formatting is visible text at the start of a line: `# ` to `##### ` headings, `• `/`- `/`* ` bullets, `1. `/`1) ` numbers. `Export` turns them into `<hN>`, `<ul>`, `<ol start>`. Ctrl+Shift+8/7 and Ctrl+Alt+0 to 5 just add, swap or remove the mark through `Paste`, so Control+Z works. Enter in a list item adds the next mark; Enter on an empty item removes it ("List ended").
+- WinForms TextBox quirks handled: it selects all text on first focus unless a caret position was set (constructor and `Text` setter call `Select(0, 0)`). Ctrl+Backspace would type a box character (handled as delete word). Pasted bare "\n" line breaks are converted to "\r\n". `SelectedText` clears undo; `Paste(string)` doesn't. MaxLength is raised from 32767.
+- NVDA speaks "#" by its symbol name, so a heading line sounds like "number number Plan". Braille shows "## Plan", which is the point.
+- NVDA 2027.2 (merged to master on 2026-11-17, nvaccess/nvda#21002) will report TOM heading styles and lists in rich edit boxes. That doesn't fix rich edit routing, so it's no reason to switch back.
+- `tools\drive.ps1` now also types a heading and a list. Results on 2026-12-08: "Heading 2" then braille "## Plan"; bullets "• Milk", "• Eggs"; "List ended"; Ctrl+Backspace spoke the deleted word.
+
+## History: headings and lists in the old RichTextBox body
 The user's complaint with the RichTextBox body: NVDA doesn't read headings or bullets back the way Word does, or reads them in the wrong spot. Bullets don't show after "Bulleted list" is announced. After adding a heading, only about 10 of the Q40's 40 braille cells are used, so there's a lot of panning. The emails that arrive are formatted correctly. The problem is only what the user hears and feels while typing.
-- Cause, from NVDA's source: NVDA's rich edit support (TOM) reports only font name, size, bold and so on, never heading levels or lists. Rich edit bullets are drawn, not part of the text, so NVDA can't show them. The short braille line after a heading is most likely the large heading font together with NVDA's rich edit line handling. This wasn't confirmed.
+- Cause: NVDA 2026.2's rich edit support (TOM) reports only font name, size, bold and so on, never heading levels or lists (2027.2 adds them, see above). Rich edit bullets are drawn, not part of the text, so NVDA can't show them. The short braille line after a heading is most likely the large heading font together with NVDA's rich edit line handling. This wasn't confirmed.
 - Tried and rolled back, on branch hotkey-and-accessible-editor (commits fd47a2d, d7ccf47; the code is still in history): an Edge WebView2 editor (`HtmlEditor.cs` and `editor.html`).
   - First version: a contenteditable div inside a page. NVDA went into browse mode, braille showed "message body edt", Enter behaved badly, and "end" (end of the edit field) appeared after the text.
   - Second version: the whole page in designMode, so NVDA stays in focus mode. The user then reported that each word seemed to sit on its own line and needed arrowing to review. The DOM was fine: typing real keys "Hello there my friend" gave a single `<div>Hello there my friend</div>`. So the split is in how NVDA or Chromium's accessibility reports lines for a designMode document, most likely NVDA's compound text treating pieces as separate lines. This wasn't diagnosed further.

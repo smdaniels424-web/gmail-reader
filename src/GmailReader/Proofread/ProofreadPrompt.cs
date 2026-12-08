@@ -28,6 +28,8 @@ public static class ProofreadPrompt
         - word choice, tone, style and sentence structure: correct, never rewrite or improve
         - names and words you don't recognise that could be real (people, pets, places, products, jargon)
         - email addresses, web addresses, phone numbers, quoted text and code
+        - the formatting marks at the start of a line: "# " to "##### " for headings, "• ", "- " or "* " for bullets,
+          and "1. " for numbered items. Keep them exactly as they are, and add none
         - the line breaks: every line stays a separate line, blank lines stay blank, and nothing is added or removed
           at the start or end (no greeting, signature or explanation)
         When something might be deliberate, leave it as written.

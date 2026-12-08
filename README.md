@@ -4,7 +4,7 @@ A small personal Windows email app for Gmail, built to work smoothly with the NV
 
 - Each inbox is a plain list. Every item holds the sender, date, subject, attachment count and the full latest message, so you can pan through it in braille without opening anything.
 - Up to nine linked Gmail accounts. Switch with Alt+Left/Right or Control+1 to 9.
-- Gmail-style single-letter shortcuts, a simple compose window with Gmail and Google Docs formatting keys, and recipient suggestions from everyone you've emailed.
+- Gmail-style single-letter shortcuts, a simple compose window with headings and lists you can read in braille as you type, and recipient suggestions from everyone you've emailed.
 
 The homepage and privacy policy that Google requires are `index.html` and `privacy.html` at the top of this repository, published with GitHub Pages at https://smdaniels424-web.github.io/gmail-reader/.
 
@@ -37,11 +37,22 @@ In the compose window:
 | Control+Enter | Send |
 | Control+Shift+A | Attach files |
 | Control+Shift+B | Show Bcc |
-| Control+B / I / U | Bold / italic / underline |
-| Control+Shift+8 / 7 | Bulleted / numbered list |
+| Control+Shift+8 / 7 | Bulleted / numbered list on or off for the line (or every selected line) |
 | Control+Alt+1 to 5, Control+Alt+0 | Heading 1 to 5, normal text |
+| Enter in a list item | Start the next item. Enter on an empty item ends the list |
+| Control+Backspace | Delete the word before the cursor |
 | Control+P | Proofread the whole message (and the subject of a new message) with Claude. Fixes go straight in; Control+Z in the body or subject undoes them |
 | Escape | Discard |
+
+The message body is a plain text box, the kind classic Notepad uses, because it's the most reliable kind for braille: cursor routing lands where you press. Formatting is a visible mark at the start of a line, so you can read it in braille and type it yourself instead of using the keys:
+
+| Line starts with | Sent as |
+|---|---|
+| `# ` to `##### ` | Heading 1 to 5 |
+| `• `, `- ` or `* ` | Bulleted list item |
+| `1. ` or `1) ` | Numbered list item (numbered from the first item's number) |
+
+The marks need the space after them, so "#hashtag" or "-5 degrees" stay ordinary text.
 
 Proofreading runs through Claude Code on your Claude subscription, so Claude Code must be on the computer and signed in once (`claude auth login`). Gmail Reader uses the standalone install in `%USERPROFILE%\.local\bin` if there is one, otherwise the copy that comes with the Claude desktop app.
 
