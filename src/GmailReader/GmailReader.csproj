@@ -15,15 +15,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The message body editor page, loaded into Edge WebView2. -->
-    <EmbeddedResource Include="Compose\editor.html" LogicalName="GmailReader.Compose.editor.html" />
-  </ItemGroup>
-
-  <ItemGroup>
     <PackageReference Include="Google.Apis.Gmail.v1" Version="1.78.0.4327" />
     <PackageReference Include="Google.Apis.PeopleService.v1" Version="1.78.0.3973" />
     <PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
     <PackageReference Include="MimeKit" Version="5.0.0" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
   </ItemGroup>

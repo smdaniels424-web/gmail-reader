@@ -1,11 +1,12 @@
 # Gmail Reader: notes for Claude
 
-An accessible multi-account Gmail client for Windows, built for a user who reads with NVDA speech and a Mantis Q40 braille display. Everything must work from the keyboard alone, with plain native WinForms controls (except the compose body, which is a WebView2 editor so NVDA can report headings and lists). See README.md for the full key list.
+An accessible multi-account Gmail client for Windows, built for a user who reads with NVDA speech and a Mantis Q40 braille display. Everything must work from the keyboard alone, with plain native WinForms controls. See README.md for the full key list.
 
 ## Status (2026-12-07)
 - All features from the original plan are built: inbox, thread and message views, compose with formatting and attachments, autocomplete, multiple accounts, search, archive/trash/star, downloads, "awaiting reply" reminders, settings.
 - Three Gmail accounts are linked: Personal, Medical, IHS.
-- The latest build is installed at `src\GmailReader\bin\Debug\net8.0-windows\GmailReader.exe`, and everything is pushed to GitHub.
+- The latest build is installed at `src\GmailReader\bin\Debug\net8.0-windows\GmailReader.exe`.
+- Branch hotkey-and-accessible-editor adds the open-from-anywhere hotkey and the desktop shortcut, which Claude tested (the key brought the app forward from Notepad; a second launch reused the open copy). The user hasn't commented on them yet. It also contains the reverted WebView2 editor experiment. It's committed locally. Pushing it was blocked once, so check `git status` and push and merge it to main if that hasn't happened yet.
 - Not yet verified by the user: a fresh formatted test email (headings, lists) sent from the latest build, and whether the Medical and IHS inboxes match Gmail's Primary tab.
 
 ## User preferences
@@ -33,8 +34,20 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 ## Code pointers
 - Inbox query: `Gmail/GmailAccount.cs` (`PrimaryInboxQuery`, `InboxQuery`).
 - Lists and hotkeys: `MainForm.cs`. Message detail: `MessageForm.cs`. Compose: `Compose/`.
-- Body editor: `Compose/HtmlEditor.cs` hosts `Compose/editor.html` in Edge WebView2. The whole page is in design mode, so NVDA never offers browse mode (it only does for read-only documents) and the user is always in focus mode. Don't switch back to a contenteditable field inside a page: that gave browse mode, "edt" in braille and text around the field. Keep the script in the head so it isn't part of the editable body. The page handles the formatting keys and exports the email HTML. It replaced a RichTextBox because NVDA's rich edit support reports only fonts, never headings or lists, and rich edit bullets aren't in the text. Don't go back to a rich edit box. Editor tests drive it with real key presses through the DevTools protocol.
+- Body editor: `Compose/RichTextEditor.cs` (TOM via RichTextBox). See "Open problem" below before changing it.
 - Open-from-anywhere key: `AppHotkey.cs` (default Control+Alt+Shift+G, set in Settings), `DesktopShortcut.cs` (same key on the desktop shortcut, so it starts the app when it isn't running), single instance in `Program.cs`.
 - List item text: `Text/ItemText.cs`. HTML to readable text: `Text/HtmlToText.cs`.
 - Run with `--sample` for fake data without signing in.
 - To check the running app, read its list items through UI Automation from PowerShell.
+
+## Open problem: headings and lists in the compose body (as of 2026-12-07)
+The user's complaint with the RichTextBox body: NVDA doesn't read headings or bullets back the way Word does, or reads them in the wrong spot. Bullets don't show after "Bulleted list" is announced. After adding a heading, only about 10 of the Q40's 40 braille cells are used, so there's a lot of panning. The emails that arrive are formatted correctly. The problem is only what the user hears and feels while typing.
+- Cause, from NVDA's source: NVDA's rich edit support (TOM) reports only font name, size, bold and so on, never heading levels or lists. Rich edit bullets are drawn, not part of the text, so NVDA can't show them. The short braille line after a heading is most likely the large heading font together with NVDA's rich edit line handling. This wasn't confirmed.
+- Tried and rolled back, on branch hotkey-and-accessible-editor (commits fd47a2d, d7ccf47; the code is still in history): an Edge WebView2 editor (`HtmlEditor.cs` and `editor.html`).
+  - First version: a contenteditable div inside a page. NVDA went into browse mode, braille showed "message body edt", Enter behaved badly, and "end" (end of the edit field) appeared after the text.
+  - Second version: the whole page in designMode, so NVDA stays in focus mode. The user then reported that each word seemed to sit on its own line and needed arrowing to review. The DOM was fine: typing real keys "Hello there my friend" gave a single `<div>Hello there my friend</div>`. So the split is in how NVDA or Chromium's accessibility reports lines for a designMode document, most likely NVDA's compound text treating pieces as separate lines. This wasn't diagnosed further.
+  - The user asked for the original text box back. Don't retry WebView2 without a clear plan, and have the user test a small prototype before replacing the editor again.
+- Ideas not yet tried, while keeping the RichTextBox:
+  - Make the formatting part of the text, as Word's braille shows it: for example, insert a real "• " or "1. " at the start of list lines instead of rich edit bullets, and keep heading lines at the normal font size, marking them with bold plus a paragraph style, so the braille line isn't cut short.
+  - Announce the line's heading level or list on arrow movement through the app's own speech (nvdaControllerClient).
+- The user wants to stay in focus mode always, with a plain box like Word. No browse mode.

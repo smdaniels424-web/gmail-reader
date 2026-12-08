@@ -42,8 +42,6 @@ In the compose window:
 | Control+Alt+1 to 5, Control+Alt+0 | Heading 1 to 5, normal text |
 | Escape | Discard |
 
-The message body is an editable web page (Edge WebView2, which comes with Windows 11) rather than a Windows text box, because NVDA can't report headings or lists in a Windows rich text box. The whole page is the editor, so NVDA stays in focus mode the whole time, with no browse mode, and reports headings and lists as it does in Word. Tab and Shift+Tab move to the next and previous fields.
-
 ## Building
 
 Requires the .NET 8 SDK on Windows.
