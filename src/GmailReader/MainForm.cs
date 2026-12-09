@@ -8,7 +8,8 @@ namespace GmailReader;
 
 /// <summary>
 /// The main window: nothing but a list. Each account has its own inbox list; one more list shows
-/// search results and another the open thread. Switching lists moves focus, so NVDA announces the
+/// search results, another the open thread, and another the home screen (the accounts and Settings,
+/// reached with Escape from an inbox). Switching lists moves focus, so NVDA announces the
 /// list name ("Work inbox, 3 unread") followed by the selected item.
 /// </summary>
 public sealed class MainForm : Form
@@ -28,9 +29,11 @@ public sealed class MainForm : Form
     readonly List<ListBox> inboxLists = new();
     readonly ListBox searchList;
     readonly ListBox threadList;
+    readonly ListBox homeList;
     readonly System.Windows.Forms.Timer checkTimer = new();
     ContactIndex contacts = ContactIndex.Load();
     int current;
+    bool atHome;
     SearchState? search;
     MailThread? openThread;
     bool loadingMore;
@@ -44,6 +47,7 @@ public sealed class MainForm : Form
 
         threadList = CreateList();
         searchList = CreateList();
+        homeList = CreateHomeList();
         LoadAccounts();
 
         checkTimer.Tick += (_, _) =>
@@ -100,7 +104,7 @@ public sealed class MainForm : Form
 
     Account? Account => accounts.Count > 0 ? accounts[current] : null;
 
-    ListBox ActiveList => openThread is not null ? threadList : search is not null ? searchList : inboxLists[current];
+    ListBox ActiveList => atHome ? homeList : openThread is not null ? threadList : search is not null ? searchList : inboxLists[current];
 
     /// <summary>The conversations behind the current inbox or search list.</summary>
     List<MailThread> ThreadSource => search?.Threads ?? Account?.Threads ?? new();
@@ -166,6 +170,28 @@ public sealed class MainForm : Form
         return list;
     }
 
+    /// <summary>The home list has its own keys: only Enter. The mail letters (e for archive and so on) mustn't reach a hidden inbox.</summary>
+    ListBox CreateHomeList()
+    {
+        var list = new ListBox
+        {
+            Dock = DockStyle.Fill,
+            IntegralHeight = false,
+            Font = new Font("Segoe UI", 11f),
+            Visible = false,
+            AccessibleName = "Home",
+        };
+        list.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode != Keys.Enter || e.Modifiers != Keys.None) return;
+            OpenHomeItem();
+            e.Handled = e.SuppressKeyPress = true;
+        };
+        list.DoubleClick += (_, _) => OpenHomeItem();
+        Controls.Add(list);
+        return list;
+    }
+
     void Say(string text) => Say(ActiveList, text);
     static void Say(Control source, string text) => Announcer.Say(source, text);
 
@@ -174,6 +200,7 @@ public sealed class MainForm : Form
     void ShowInbox(int index, string? selectThreadId = null, int? selectIndex = null)
     {
         current = index;
+        atHome = false;
         openThread = null;
         search = null;
         var list = inboxLists[index];
@@ -282,6 +309,7 @@ public sealed class MainForm : Form
             return;
         }
         if (search is not null) ShowInbox(current);
+        else if (!atHome) ShowHome(current);
     }
 
     void SwitchAccount(int index)
@@ -291,7 +319,7 @@ public sealed class MainForm : Form
             Say(accounts.Count == 0 ? "No accounts linked yet." : $"There is no account {index + 1}.");
             return;
         }
-        if (index == current && openThread is null && search is null)
+        if (Account is { } account && index == current && IsShowingInbox(account))
         {
             Say($"Already in {Account!.Name}.");
             return;
@@ -306,11 +334,51 @@ public sealed class MainForm : Form
         if (index < 0) return;
         var list = inboxLists[index];
         FillInbox(list, account, IndexFor(account.Threads, selectThreadId) ?? Math.Max(list.SelectedIndex, 0));
-        if (index == current && openThread is null && search is null)
+        if (IsShowingInbox(account))
             Text = $"{account.Name} inbox, {account.UnreadCount} unread - Gmail Reader";
+        if (atHome && index < homeList.Items.Count - 1)
+        {
+            int selected = homeList.SelectedIndex;
+            homeList.Items[index] = HomeText(account);
+            homeList.SelectedIndex = selected;
+        }
     }
 
-    bool IsShowingInbox(Account account) => Account == account && openThread is null && search is null;
+    bool IsShowingInbox(Account account) => Account == account && openThread is null && search is null && !atHome;
+
+    // ---- Home ----
+
+    /// <summary>The home screen: each account's inbox, then Settings. Escape in an inbox comes here; Enter goes to the item.</summary>
+    void ShowHome(int selectIndex)
+    {
+        atHome = true;
+        openThread = null;
+        search = null;
+        homeList.BeginUpdate();
+        homeList.Items.Clear();
+        foreach (var account in accounts) homeList.Items.Add(HomeText(account));
+        homeList.Items.Add("Settings");
+        homeList.EndUpdate();
+        homeList.SelectedIndex = Math.Clamp(selectIndex, 0, homeList.Items.Count - 1);
+        Text = "Home - Gmail Reader";
+        SwitchTo(homeList);
+    }
+
+    static string HomeText(Account account) => account.Threads.Count > 0 ? $"{account.Name} inbox, {account.UnreadCount} unread"
+        : account.State switch
+        {
+            LoadState.NotLoaded or LoadState.Loading => $"{account.Name} inbox, loading",
+            LoadState.Failed => $"{account.Name} inbox, couldn't load mail",
+            _ => $"{account.Name} inbox, empty",
+        };
+
+    void OpenHomeItem()
+    {
+        int i = homeList.SelectedIndex;
+        if (i < 0) return;
+        if (i < accounts.Count) ShowInbox(i);
+        else OpenSettings();
+    }
 
     // ---- Loading ----
 
@@ -384,7 +452,7 @@ public sealed class MainForm : Form
             else if (announceNew && !firstLoad && newCount > 0)
                 Say($"{ItemText.Count(newCount, "new conversation")} in {account.Name}.");
 
-            if (changed && (Account != account || IsShowingInbox(account))) RedrawInbox(account, selectedId);
+            if (changed && (Account != account || IsShowingInbox(account) || atHome)) RedrawInbox(account, selectedId);
             UpdateOpenThread(account);
         }
         catch (Exception ex) when (SlowDown.IsRateLimit(ex))
@@ -447,7 +515,7 @@ public sealed class MainForm : Form
             if (s is not null) s.NextPageToken = page.NextPageToken;
             else account.NextPageToken = page.NextPageToken;
 
-            if (openThread is not null || search != s || Account != account) return;
+            if (atHome || openThread is not null || search != s || Account != account) return;
             if (s is not null) ShowSearch(firstNew);
             else ShowInbox(current, selectIndex: firstNew);
         }
@@ -474,7 +542,7 @@ public sealed class MainForm : Form
         try
         {
             var page = await account.Gmail.LoadThreadsAsync(query, PageSize, null, CancellationToken.None);
-            if (Account != account) return;
+            if (Account != account || atHome) return;
             search = new SearchState { Account = account, Query = query, Threads = page.Threads, NextPageToken = page.NextPageToken };
             ShowSearch(0);
         }
@@ -535,7 +603,8 @@ public sealed class MainForm : Form
         if (!form.AccountsChanged && !form.DisplayChanged && !form.MailChanged) { ActiveList.Focus(); return; }
 
         LoadAccounts();
-        ShowInbox(current);
+        if (atHome) ShowHome(accounts.Count); // back on Settings
+        else ShowInbox(current);
         foreach (var account in accounts.Where(a => form.MailChanged || a.State == LoadState.NotLoaded))
             _ = RefreshAsync(account, announceNew: false, announceResult: false);
     }

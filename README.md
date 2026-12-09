@@ -14,7 +14,7 @@ The homepage and privacy policy that Google requires are `index.html` and `priva
 |---|---|
 | Up/Down, or j/k | Move through conversations or messages. Down on the last one loads older mail |
 | Enter | Open a conversation, then a message |
-| Escape, Backspace or u | Go back |
+| Escape, Backspace or u | Go back. From an inbox, goes to the home screen: a list of your accounts' inboxes and Settings, where Enter goes to the item |
 | Alt+Left / Alt+Right, Control+1 to 9 | Switch account |
 | c | Compose |
 | r / a / f | Reply / reply all / forward (in the inbox: the latest message; in a conversation: the selected one) |

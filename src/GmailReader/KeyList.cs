@@ -20,6 +20,7 @@ public static class KeyList
             new("Move through conversations or messages", "Up and Down arrows, or J and K. Down on the last conversation loads older mail"),
             new("Open a conversation, then a message", "Enter"),
             new("Go back", "Escape, Backspace or U"),
+            new("Home screen, with every account and Settings", "Escape in an inbox. Enter goes to the item"),
             new("Next or previous account", "Alt+Right Arrow or Alt+Left Arrow"),
             new("Go to account 1 to 9", "Control+1 to Control+9"),
             new("Compose a new message", "C"),
