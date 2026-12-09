@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using GmailReader.Contacts;
+using GmailReader.Gmail;
 using GmailReader.Nvda;
 using GmailReader.Proofread;
 using MimeKit;
@@ -32,6 +33,8 @@ public sealed partial class ComposeForm : Form
     TextBox? suggestionsFor;
     int tokenStart, tokenEnd;
     bool sending, proofreading;
+    /// <summary>Set while waiting a minute to try sending again; Escape cancels it.</summary>
+    CancellationTokenSource? sendWait;
 
     public ComposeForm(Draft draft, IReadOnlyList<Account> accounts, ContactIndex contacts)
     {
@@ -140,6 +143,7 @@ public sealed partial class ComposeForm : Form
                 _ = ProofreadAsync();
                 return true;
             case Keys.Escape:
+                if (sendWait is not null) { sendWait.Cancel(); return true; }
                 if (suggestions.Visible) { HideSuggestions(); suggestionsFor?.Focus(); return true; }
                 ConfirmDiscard();
                 return true;
@@ -425,6 +429,7 @@ public sealed partial class ComposeForm : Form
 
         sending = true;
         Say("Sending");
+        using var wait = new CancellationTokenSource();
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
@@ -439,11 +444,35 @@ public sealed partial class ComposeForm : Form
 
             var (html, text) = body.Export();
             var message = draft.Build(to, cc, bcc, subjectBox.Text.Trim(), html, text, files);
-            await sender.Gmail.SendAsync(message, draft.ThreadIdFor(sender), timeout.Token);
+            // If Gmail says slow down (it allows each account only so many requests a minute), wait a minute
+            // and send again by itself. A refused send wasn't delivered, so trying again can't send it twice.
+            await SlowDown.RetryAsync(async () =>
+                {
+                    sendWait = null;
+                    using var sendTimeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+                    await sender.Gmail.SendAsync(message, draft.ThreadIdFor(sender), sendTimeout.Token);
+                },
+                attempts: 3, SlowDown.Wait,
+                onWait: () =>
+                {
+                    sendWait = wait;
+                    Say("Gmail asked Gmail Reader to slow down. Sending again in a minute. Press Escape to stop.");
+                },
+                wait.Token);
             Sent = true;
             SentFrom = sender;
             sending = false;
             Close();
+        }
+        catch (OperationCanceledException) when (wait.IsCancellationRequested)
+        {
+            Say("Stopped. The message wasn't sent, and it's still here.");
+        }
+        catch (Exception ex) when (SlowDown.IsRateLimit(ex))
+        {
+            MessageBox.Show(this, "Gmail is still asking Gmail Reader to slow down, so the message wasn't sent. " +
+                $"It's still here. Wait a few minutes and press Control+Enter again.\n\n{ex.Message}",
+                "Can't send", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         catch (Exception ex)
         {
@@ -451,6 +480,7 @@ public sealed partial class ComposeForm : Form
         }
         finally
         {
+            sendWait = null;
             sending = false;
         }
     }

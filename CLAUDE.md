@@ -15,6 +15,7 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 - All recent work is on branch `hotkey-and-accessible-editor`, pushed to GitHub, not merged to main. Latest commit 7688bfe: the compose body is now a plain TextBox with line marks (see "Compose body" below). Ask what still bothers the user before merging.
 - The latest build is installed at `src\GmailReader\bin\Debug\net8.0-windows\GmailReader.exe`. The user starts it from the desktop shortcut.
 - The user asked to hold off on changes at the end of 2026-12-08. Next session: ask how the plain body feels before changing anything.
+- 2026-12-09: a send failed with a Google quota error right after opening the app (the startup burst of downloads). Added: Send waits and retries; F1 / Settings hot key list; dropped the app's own registered hotkey. Not yet tried by the user: the desktop shortcut's key bringing an open app forward without the registered hotkey.
 
 ## Open questions for the user
 - How the plain-text body feels with the Q40: routing in the real compose window, bullets, headings. Claude tested typing, lists and headings with NVDA's log, but couldn't press routing keys.
@@ -70,7 +71,9 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 - Inbox query: `Gmail/GmailAccount.cs` (`PrimaryInboxQuery`, `InboxQuery`).
 - Lists and hotkeys: `MainForm.cs`. Message detail: `MessageForm.cs`. Compose: `Compose/`. Proofreading: `Proofread/`.
 - Body editor: `Compose/PlainTextEditor.cs`. Read "Compose body" below before changing it.
-- Open-from-anywhere key: `AppHotkey.cs` (default Control+Alt+Shift+G, set in Settings), `DesktopShortcut.cs` (same key on the desktop shortcut, so it starts the app when it isn't running), single instance in `Program.cs`. Sample mode skips the key and the single-instance check.
+- Open-from-anywhere key: only the desktop shortcut's key now (`DesktopShortcut.cs`; `AppHotkey.cs` describes and checks it, default Control+Alt+Shift+G, set in Settings). The app no longer registers its own Windows hotkey: the user asked on 2026-12-09 to drop it. When the app is running, the shortcut starts a second copy, which asks the open one to come forward (`Program.cs`, `MainForm.WndProc`). Sample mode skips the single-instance check.
+- Hot key list: `KeyList.cs` (the data, in groups) and `KeysForm.cs` (two lists, Enter opens a group, Escape/Backspace back, Escape closes). Opened with F1 or Settings' "Show all hot keys" button. **Update `KeyList.cs` and README.md whenever a key is added or changed.** `tools\keys.ps1` drives it with NVDA's log.
+- Gmail's "slow down" answers: `Gmail/SlowDown.cs`. Inbox checks wait a minute and retry quietly; Send waits a minute and retries, up to 3 tries, saying so, and Escape stops the wait.
 - List item text: `Text/ItemText.cs`. HTML to readable text: `Text/HtmlToText.cs`.
 
 ## Checking the app yourself

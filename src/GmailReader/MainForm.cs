@@ -62,21 +62,10 @@ public sealed class MainForm : Form
 
     // ---- Opening from anywhere ----
 
-    protected override void OnHandleCreated(EventArgs e)
-    {
-        base.OnHandleCreated(e);
-        if (!sampleMode) AppHotkey.Register(Handle, AppSettings.Current.OpenAppHotkey);
-    }
-
-    protected override void OnHandleDestroyed(EventArgs e)
-    {
-        if (!sampleMode) AppHotkey.Unregister();
-        base.OnHandleDestroyed(e);
-    }
-
     protected override void WndProc(ref Message m)
     {
-        if (m.Msg == AppHotkey.WM_HOTKEY || (m.Msg == Program.ShowMessage && !sampleMode))
+        // A second copy, started from the desktop shortcut or its key, asks this one to come forward.
+        if (m.Msg == Program.ShowMessage && !sampleMode)
         {
             BringToFront();
             return;
@@ -336,11 +325,6 @@ public sealed class MainForm : Form
         await BuildContactsAsync();
     }
 
-    static bool IsRateLimit(Exception ex) =>
-        ex.Message.Contains("Quota exceeded", StringComparison.OrdinalIgnoreCase)
-        || ex.Message.Contains("rateLimitExceeded", StringComparison.OrdinalIgnoreCase)
-        || ex.Message.Contains("Rate Limit", StringComparison.OrdinalIgnoreCase);
-
     static string Signature(List<MailThread> threads) =>
         string.Join("|", threads.Select(t => $"{t.Id}:{t.Messages.Count}:{t.Unread}:{t.Starred}"));
 
@@ -403,14 +387,14 @@ public sealed class MainForm : Form
             if (changed && (Account != account || IsShowingInbox(account))) RedrawInbox(account, selectedId);
             UpdateOpenThread(account);
         }
-        catch (Exception ex) when (IsRateLimit(ex))
+        catch (Exception ex) when (SlowDown.IsRateLimit(ex))
         {
             // Gmail asked us to slow down. Wait a minute and try again quietly.
             account.State = account.Threads.Count > 0 ? LoadState.Loaded : LoadState.Failed;
             account.Error = "Gmail asked Gmail Reader to slow down. Trying again in a minute.";
             if (announceResult) Say($"{account.Name}: {account.Error}");
             if (account.Threads.Count == 0) RedrawInbox(account);
-            await Task.Delay(TimeSpan.FromMinutes(1));
+            await Task.Delay(SlowDown.Wait);
             await RefreshAsync(account, announceNew, announceResult: false);
         }
         catch (Exception ex)
@@ -556,6 +540,13 @@ public sealed class MainForm : Form
             _ = RefreshAsync(account, announceNew: false, announceResult: false);
     }
 
+    void OpenKeyList()
+    {
+        using var form = new KeysForm(AppSettings.Current.OpenAppHotkey);
+        form.ShowDialog(this);
+        ActiveList.Focus();
+    }
+
     // ---- Keyboard ----
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
@@ -569,6 +560,7 @@ public sealed class MainForm : Form
             return true;
         }
         if (keyData == (Keys.Control | Keys.Oemcomma)) { OpenSettings(); return true; }
+        if (keyData == Keys.F1) { OpenKeyList(); return true; }
         if (keyData == Keys.F5)
         {
             if (Account is { } account)

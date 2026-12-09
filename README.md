@@ -26,9 +26,12 @@ The homepage and privacy policy that Google requires are `index.html` and `priva
 | / | Search (Gmail search terms work) |
 | F5 | Check for new mail |
 | Control+comma | Settings |
-| Control+Alt+Shift+G, from any program | Open Gmail Reader (change it or turn it off in Settings) |
+| F1 | A list of every hot key, in groups (also the "Show all hot keys" button in Settings). Enter opens a group, Escape or Backspace goes back |
+| Control+Alt+Shift+G, from any program | Start Gmail Reader, or bring it forward (change it or turn it off in Settings) |
 
-The first time it runs, Gmail Reader puts a "Gmail Reader" shortcut on the desktop with the same key, so the key also starts the app when it isn't running. Only one copy runs at a time; starting it again brings the open one to the front.
+The first time it runs, Gmail Reader puts a "Gmail Reader" shortcut on the desktop, and the key above is that shortcut's key. Only one copy runs at a time; starting it again, from the shortcut or its key, brings the open one to the front.
+
+Gmail lets each account make only so many requests a minute. If it says to slow down while you're sending, Gmail Reader says so, waits a minute and sends again by itself, up to three tries. Escape stops the wait and leaves the message open.
 
 In the compose window:
 
@@ -42,7 +45,7 @@ In the compose window:
 | Enter in a list item | Start the next item. Enter on an empty item ends the list |
 | Control+Backspace | Delete the word before the cursor |
 | Control+P | Proofread the whole message (and the subject of a new message) with Claude. Fixes go straight in; Control+Z in the body or subject undoes them |
-| Escape | Discard |
+| Escape | Discard, or stop waiting to send again |
 
 The message body is a plain text box, the kind classic Notepad uses, because it's the most reliable kind for braille: cursor routing lands where you press. Formatting is a visible mark at the start of a line, so you can read it in braille and type it yourself instead of using the keys:
 

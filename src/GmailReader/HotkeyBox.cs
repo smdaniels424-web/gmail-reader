@@ -3,7 +3,6 @@ namespace GmailReader;
 /// <summary>
 /// A read-only box that shows a key combination and changes it to whatever you press.
 /// Tab, Shift+Tab, Escape and Enter still work as usual, so you can always leave it.
-/// The app's own hotkey is switched off while you're in the box, so pressing it shows it rather than firing it.
 /// </summary>
 public sealed class HotkeyBox : TextBox
 {
@@ -46,17 +45,5 @@ public sealed class HotkeyBox : TextBox
             KeysChanged?.Invoke();
         }
         return true;
-    }
-
-    protected override void OnEnter(EventArgs e)
-    {
-        AppHotkey.Unregister();
-        base.OnEnter(e);
-    }
-
-    protected override void OnLeave(EventArgs e)
-    {
-        base.OnLeave(e);
-        AppHotkey.Register(AppSettings.Current.OpenAppHotkey);
     }
 }

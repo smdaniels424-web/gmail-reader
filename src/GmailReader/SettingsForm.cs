@@ -6,7 +6,8 @@ namespace GmailReader;
 /// <summary>
 /// Settings, kept small. First the linked accounts, with buttons to link, rename, remove and reorder them
 /// (the order sets which account is Ctrl+1, Ctrl+2 and so on) and whether each shows only the Primary tab.
-/// Then the download folder, how often to check for mail, and two reading options.
+/// Then the download folder, how often to check for mail, reading options, the desktop shortcut's key,
+/// and a button that lists every hot key.
 /// </summary>
 public sealed class SettingsForm : Form
 {
@@ -89,8 +90,8 @@ public sealed class SettingsForm : Form
         hideQuoted.CheckedChanged += (_, _) => { settings.HideQuotedText = hideQuoted.Checked; settings.Save(); DisplayChanged = true; };
         Add(hideQuoted);
 
-        // Opening the app from anywhere
-        var useHotkey = new CheckBox { AutoSize = true, Text = "Open Gmail Reader from any program with a hot&key", Checked = settings.OpenAppHotkey != Keys.None, Padding = new Padding(0, 12, 0, 0) };
+        // Opening the app from anywhere: the desktop shortcut's key
+        var useHotkey = new CheckBox { AutoSize = true, Text = "Start Gmail Reader or bring it forward from any program with the desktop shortcut's hot&key", Checked = settings.OpenAppHotkey != Keys.None, Padding = new Padding(0, 12, 0, 0) };
         Add(useHotkey);
         var hotkeyRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
         hotkeyRow.Controls.Add(new Label { Text = "Hotkey (press the keys you want)", AutoSize = true, Padding = new Padding(0, 6, 4, 0) });
@@ -108,19 +109,14 @@ public sealed class SettingsForm : Form
             settings.OpenAppHotkey = useHotkey.Checked ? hotkey.Keys : Keys.None;
             settings.Save();
             DesktopShortcut.UpdateHotkey(settings.OpenAppHotkey);
-            if (!announce) return;
-            // While the hotkey box has focus the key stays unregistered (it's registered on leaving), so test it here.
-            bool free = AppHotkey.Register(settings.OpenAppHotkey);
-            if (hotkey.Focused) AppHotkey.Unregister();
-            Say(settings.OpenAppHotkey == Keys.None ? "Hotkey off"
-                : free ? $"Hotkey set to {hotkey.Text}"
-                : $"{hotkey.Text} is already used by another program. It will still start Gmail Reader from the desktop shortcut, but try a different key.");
+            if (announce) Say(settings.OpenAppHotkey == Keys.None ? "Hotkey off" : $"Hotkey set to {hotkey.Text}");
         }
-        useHotkey.CheckedChanged += (_, _) => { hotkey.Enabled = useHotkey.Checked; SaveHotkey(announce: false); AppHotkey.Register(settings.OpenAppHotkey); };
+        useHotkey.CheckedChanged += (_, _) => { hotkey.Enabled = useHotkey.Checked; SaveHotkey(announce: false); };
         hotkey.KeysChanged += () => SaveHotkey(announce: true);
         hotkey.Rejected += Say;
 
         var close = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
+        AddButton(close, "Show &all hot keys", ShowKeyList);
         AddButton(close, "&Close", Close);
         Add(close);
 
@@ -192,6 +188,12 @@ public sealed class SettingsForm : Form
     {
         if (keyData == Keys.Escape && !busy) { Close(); return true; }
         return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    void ShowKeyList()
+    {
+        using var form = new KeysForm(settings.OpenAppHotkey);
+        form.ShowDialog(this);
     }
 
     void ChooseDownloadFolder()

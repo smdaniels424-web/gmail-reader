@@ -1,51 +1,13 @@
-using System.Runtime.InteropServices;
-
 namespace GmailReader;
 
 /// <summary>
-/// The system-wide key that brings Gmail Reader to the front from any program.
-/// While the app runs it's a registered Windows hotkey; when the app isn't running,
-/// the same key on the desktop shortcut starts it (see <see cref="DesktopShortcut"/>).
+/// The key that starts Gmail Reader, or brings it forward, from any program. It's the desktop shortcut's
+/// key (see <see cref="DesktopShortcut"/>): Windows starts the shortcut, and if the app is already running
+/// the new copy tells it to come to the front and quits (see <see cref="Program"/>).
 /// </summary>
 public static class AppHotkey
 {
     public const Keys Default = Keys.Control | Keys.Alt | Keys.Shift | Keys.G;
-
-    const int Id = 1;
-    const int MOD_ALT = 1, MOD_CONTROL = 2, MOD_SHIFT = 4, MOD_NOREPEAT = 0x4000;
-    public const int WM_HOTKEY = 0x0312;
-
-    [DllImport("user32.dll", SetLastError = true)] static extern bool RegisterHotKey(IntPtr hWnd, int id, int modifiers, int vk);
-    [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hWnd, int id);
-
-    static IntPtr window;
-    static bool registered;
-
-    /// <summary>
-    /// Registers <paramref name="keys"/> for <paramref name="handle"/>, replacing any earlier key.
-    /// Keys.None turns the hotkey off. Returns false if another program already uses the key.
-    /// </summary>
-    public static bool Register(IntPtr handle, Keys keys)
-    {
-        Unregister();
-        window = handle;
-        if (keys == Keys.None || window == IntPtr.Zero) return true;
-        int modifiers = MOD_NOREPEAT
-            | (keys.HasFlag(Keys.Control) ? MOD_CONTROL : 0)
-            | (keys.HasFlag(Keys.Alt) ? MOD_ALT : 0)
-            | (keys.HasFlag(Keys.Shift) ? MOD_SHIFT : 0);
-        registered = RegisterHotKey(window, Id, modifiers, (int)(keys & Keys.KeyCode));
-        return registered;
-    }
-
-    /// <summary>Registers a new key for the window that registered last.</summary>
-    public static bool Register(Keys keys) => Register(window, keys);
-
-    public static void Unregister()
-    {
-        if (registered) UnregisterHotKey(window, Id);
-        registered = false;
-    }
 
     /// <summary>A hotkey needs Control or Alt plus one ordinary key, so it can't swallow normal typing.</summary>
     public static bool IsValid(Keys keys)
