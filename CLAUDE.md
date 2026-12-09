@@ -9,13 +9,14 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 - Wants tools as simple as possible: hotkeys, fixes applied automatically, Control+Z to undo, no review popups.
 - Keyboard focus is easy to lose across windows. When a step needs them in another program, check the screen yourself first, give one small step at a time, and tell them exactly what NVDA should say when they're in the right place.
 
-## Status (2026-12-08)
-- All features from the original plan are built: inbox, thread and message views, compose with headings, lists and attachments, autocomplete, multiple accounts, search, archive/trash/star, downloads, "awaiting reply" reminders, settings, Control+P proofreading, the open-from-anywhere key and desktop shortcut.
+## Status (2026-12-09)
+- All features from the original plan are built: inbox, thread and message views, compose with headings, lists and attachments, autocomplete, multiple accounts, search, archive/trash/star, downloads, "Sent to" reminders, settings, Control+P proofreading, the open-from-anywhere key and desktop shortcut.
+- Added 2026-12-09, at the user's requests: Send retries when Gmail says slow down; F1 hot key list; home screen (Escape in an inbox); date and recipients after the message in list items; "Sent to:" reminders; I (back to inbox, unmute); Shift+E (archive all from sender); P (PDF); Settings in sections; bold and italic; L (links). The app's own registered hotkey was dropped.
 - Three Gmail accounts are linked: Personal, Medical, IHS.
-- All recent work is on branch `hotkey-and-accessible-editor`, pushed to GitHub, not merged to main. Latest commit 7688bfe: the compose body is now a plain TextBox with line marks (see "Compose body" below). Ask what still bothers the user before merging.
+- All work is merged into `main` (fast-forward from `hotkey-and-accessible-editor`, 2026-12-09) and pushed. Work on `main` from now on. The user said they're happy with it for now.
 - The latest build is installed at `src\GmailReader\bin\Debug\net8.0-windows\GmailReader.exe`. The user starts it from the desktop shortcut.
-- The user asked to hold off on changes at the end of 2026-12-08. Next session: ask how the plain body feels before changing anything.
-- 2026-12-09: a send failed with a Google quota error right after opening the app (the startup burst of downloads). Added: Send waits and retries; F1 / Settings hot key list; dropped the app's own registered hotkey. Not yet tried by the user: the desktop shortcut's key bringing an open app forward without the registered hotkey.
+- Not yet tried by the user: unmuting a real muted conversation with I; the desktop shortcut's key bringing an open app forward without the registered hotkey; bold and italic in braille and in a sent email; Settings' Enter on the home screen's Settings item with real accounts.
+- Once on 2026-12-09 the app opened on the home screen instead of the first inbox, probably a key pressed as it opened (only Escape, Backspace or U reach it). The next start was normal. Look into it if it happens again.
 
 ## Open questions for the user
 - How the plain-text body feels with the Q40: routing in the real compose window, bullets, headings. Claude tested typing, lists and headings with NVDA's log, but couldn't press routing keys.
@@ -107,7 +108,7 @@ The compose window's TableLayoutPanel placed controls in the next free cell, and
 ## History: headings and lists in the old RichTextBox body
 The user's complaint with the RichTextBox body: NVDA doesn't read headings or bullets back the way Word does, or reads them in the wrong spot. Bullets don't show after "Bulleted list" is announced. After adding a heading, only about 10 of the Q40's 40 braille cells are used, so there's a lot of panning. The emails that arrive are formatted correctly. The problem is only what the user hears and feels while typing.
 - Cause: NVDA 2026.2's rich edit support (TOM) reports only font name, size, bold and so on, never heading levels or lists (2027.2 adds them, see above). Rich edit bullets are drawn, not part of the text, so NVDA can't show them. The short braille line after a heading is most likely the large heading font together with NVDA's rich edit line handling. This wasn't confirmed.
-- Tried and rolled back, on branch hotkey-and-accessible-editor (commits fd47a2d, d7ccf47; the code is still in history): an Edge WebView2 editor (`HtmlEditor.cs` and `editor.html`).
+- Tried and rolled back (commits fd47a2d, d7ccf47; the code is still in history): an Edge WebView2 editor (`HtmlEditor.cs` and `editor.html`).
   - First version: a contenteditable div inside a page. NVDA went into browse mode, braille showed "message body edt", Enter behaved badly, and "end" (end of the edit field) appeared after the text.
   - Second version: the whole page in designMode, so NVDA stays in focus mode. The user then reported that each word seemed to sit on its own line and needed arrowing to review. The DOM was fine: typing real keys "Hello there my friend" gave a single `<div>Hello there my friend</div>`. So the split is in how NVDA or Chromium's accessibility reports lines for a designMode document, most likely NVDA's compound text treating pieces as separate lines. This wasn't diagnosed further.
   - The user asked for the original text box back. Don't retry WebView2 without a clear plan, and have the user test a small prototype before replacing the editor again.
