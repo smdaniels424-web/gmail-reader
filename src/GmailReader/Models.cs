@@ -36,7 +36,12 @@ public sealed class MailThread
     public bool Unread { get; set; }
     public bool Starred { get; set; }
     /// <summary>At least one message in the conversation is in the inbox.</summary>
-    public bool InInbox { get; init; }
+    public bool InInbox { get; set; }
+    /// <summary>Muted in Gmail: new replies skip the inbox.</summary>
+    public bool Muted { get; set; }
+    /// <summary>Every message is in the trash (found by searching).</summary>
+    public bool InTrash { get; set; }
+    public bool InSpam { get; set; }
     /// <summary>Your sent message that nobody has answered yet, shown in the inbox as a reminder.</summary>
     public bool AwaitingReply { get; set; }
 

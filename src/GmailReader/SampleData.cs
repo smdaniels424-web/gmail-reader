@@ -45,6 +45,8 @@ static class SampleData
                             "Finally, I wanted to say thank you for the card you sent in the summer. It arrived on a hard week and it meant a lot.\n\nWrite back when you can. No rush.\n\nLove,\nPriya")),
                     Thread("",
                         Msg(tom, [personal], now.AddDays(-5), "Forgot a subject line, sorry. Did you still want to borrow the ladder this weekend?")),
+                    Thread("Book club this month",
+                        Msg(jane, [personal], now.AddDays(-6), "We're reading the lighthouse novel this month. Meeting at my place on the 20th.")),
                 },
             },
             new()
@@ -100,7 +102,7 @@ static class SampleData
     static MailThread Thread(string subject, params EmailMessage[] messages) => Thread(subject, false, messages);
 
     static MailThread Thread(string subject, bool unread, params EmailMessage[] messages) =>
-        new() { Id = Guid.NewGuid().ToString("N"), Subject = subject, Messages = messages.ToList(), Unread = unread };
+        new() { Id = Guid.NewGuid().ToString("N"), Subject = subject, Messages = messages.ToList(), Unread = unread, InInbox = true };
 
     static EmailMessage Msg(Person from, Person[] to, DateTime date, string body, string[]? attachments = null, Person[]? cc = null) =>
         new()

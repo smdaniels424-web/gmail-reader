@@ -15,6 +15,7 @@ public static class ItemText
         if (thread.Unread) sb.Append("Unread. ");
         if (thread.AwaitingReply) sb.Append("Awaiting reply. ");
         if (thread.Starred) sb.Append("Starred. ");
+        if (thread.Muted) sb.Append("Muted. ");
         if (!thread.AwaitingReply) sb.Append(NameOf(latest.From, me)).Append(", ");
         sb.Append(SubjectOrPlaceholder(thread.Subject));
         if (thread.AttachmentCount > 0) sb.Append(", ").Append(Count(thread.AttachmentCount, "attachment"));

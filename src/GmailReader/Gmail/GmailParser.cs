@@ -16,7 +16,8 @@ public static class GmailParser
 
         // Leave out messages that were individually deleted, unless that's all there is.
         var visible = messages.Where(m => !HasLabel(m, "TRASH")).ToList();
-        if (visible.Count > 0) messages = visible;
+        bool inTrash = visible.Count == 0;
+        if (!inTrash) messages = visible;
 
         return new MailThread
         {
@@ -26,6 +27,9 @@ public static class GmailParser
             Unread = messages.Any(m => HasLabel(m, "UNREAD")),
             Starred = messages.Any(m => HasLabel(m, "STARRED")),
             InInbox = thread.Messages.Any(m => HasLabel(m, "INBOX")),
+            Muted = thread.Messages.Any(m => HasLabel(m, GmailAccount.MutedLabel)),
+            InTrash = inTrash,
+            InSpam = messages.Any(m => HasLabel(m, "SPAM")),
         };
     }
 

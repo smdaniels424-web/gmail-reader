@@ -33,7 +33,7 @@ public class KeyListTests
                 Application.DoEvents();
                 var lists = form.Controls.OfType<ListBox>().ToList();
                 var groups = lists.Single(l => l.Visible);
-                Assert.Equal("Inbox and conversations, 21 keys", groups.SelectedItem!.ToString());
+                Assert.Equal("Inbox and conversations, 23 keys", groups.SelectedItem!.ToString());
 
                 groups.SelectedIndex = 2;
                 form.OpenGroup();

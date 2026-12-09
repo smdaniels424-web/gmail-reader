@@ -201,6 +201,44 @@ public sealed class GmailAccount
     // ---- Changes ----
 
     public Task ArchiveAsync(string threadId) => ModifyAsync(threadId, null, "INBOX");
+
+    /// <summary>
+    /// Gmail's label for muted conversations. Google's API documentation doesn't list it, so
+    /// <see cref="MoveToInboxAsync"/> copes with Gmail refusing it.
+    /// </summary>
+    public const string MutedLabel = "MUTED";
+
+    /// <summary>
+    /// Brings a conversation back to the inbox: out of the trash or spam, and unmuted if <paramref name="unmute"/>.
+    /// Returns false if it reached the inbox but Gmail wouldn't unmute it.
+    /// </summary>
+    public async Task<bool> MoveToInboxAsync(MailThread thread, bool unmute)
+    {
+        var gmail = await GetServiceAsync(CancellationToken.None);
+        if (thread.InTrash) await gmail.Users.Threads.Untrash("me", thread.Id).ExecuteAsync();
+        var remove = new List<string> { "SPAM" };
+        if (unmute) remove.Add(MutedLabel);
+        try
+        {
+            await gmail.Users.Threads.Modify(new ModifyThreadRequest { AddLabelIds = new[] { "INBOX" }, RemoveLabelIds = remove }, "me", thread.Id).ExecuteAsync();
+            return true;
+        }
+        catch (Google.GoogleApiException) when (unmute)
+        {
+            await gmail.Users.Threads.Modify(new ModifyThreadRequest { AddLabelIds = new[] { "INBOX" }, RemoveLabelIds = new[] { "SPAM" } }, "me", thread.Id).ExecuteAsync();
+            return false;
+        }
+    }
+
+    /// <summary>Archives several conversations with one request (Gmail's batch change costs the same as five single ones).</summary>
+    public async Task ArchiveManyAsync(IEnumerable<MailThread> threads)
+    {
+        var ids = threads.SelectMany(t => t.Messages).Select(m => m.Id).Where(id => id.Length > 0).ToList();
+        if (ids.Count == 0) return;
+        var gmail = await GetServiceAsync(CancellationToken.None);
+        foreach (var chunk in ids.Chunk(1000)) // Gmail's limit per request
+            await gmail.Users.Messages.BatchModify(new BatchModifyMessagesRequest { Ids = chunk, RemoveLabelIds = new[] { "INBOX" } }, "me").ExecuteAsync();
+    }
     public Task SetStarredAsync(string threadId, bool starred) => starred ? ModifyAsync(threadId, "STARRED", null) : ModifyAsync(threadId, null, "STARRED");
     public Task SetUnreadAsync(string threadId, bool unread) => unread ? ModifyAsync(threadId, "UNREAD", null) : ModifyAsync(threadId, null, "UNREAD");
 

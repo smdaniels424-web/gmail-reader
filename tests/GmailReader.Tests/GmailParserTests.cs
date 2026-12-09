@@ -85,5 +85,21 @@ public class GmailParserTests
         Assert.Equal(new[] { "Mike", "tom@example.com" }, second.Cc.Select(p => p.Name));
         Assert.Equal(new AttachmentInfo("Menu.pdf", "att1"), second.Attachments.Single()); // inline logo skipped
         Assert.Equal("<m2@mail.example>", second.MessageIdHeader);
+        Assert.True(parsed.InInbox);
+        Assert.False(parsed.Muted);
+        Assert.False(parsed.InTrash);
+    }
+
+    [Fact]
+    public void NotesMutedTrashedAndSpamConversations()
+    {
+        var body = new MessagePart { MimeType = "text/plain", Body = new MessagePartBody { Data = B64Url("Hi") } };
+        GmailThread One(params string[] labels) => new() { Id = "t", Messages = new List<Message> { Msg("m", "a@example.com", "me@example.com", null, body, labels) } };
+
+        var muted = GmailParser.ToThread(One(GmailAccount.MutedLabel))!;
+        Assert.True(muted.Muted);
+        Assert.False(muted.InInbox);
+        Assert.True(GmailParser.ToThread(One("TRASH"))!.InTrash);
+        Assert.True(GmailParser.ToThread(One("SPAM"))!.InSpam);
     }
 }

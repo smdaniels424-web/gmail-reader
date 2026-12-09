@@ -681,6 +681,8 @@ public sealed class MainForm : Form
                 }
                 else RemoveThread("Archived", (g, id) => g.ArchiveAsync(id));
                 break;
+            case 'E': ArchiveAllFromSender(); break;
+            case 'i': MoveToInbox(); break;
             case '#': RemoveThread("Moved to trash", (g, id) => g.TrashAsync(id)); break;
             case 's': ToggleStar(); break;
             case 'I': SetUnread(false); break;
@@ -777,6 +779,68 @@ public sealed class MainForm : Form
         Say(announcement);
         Sync(account, g => call(g, thread.Id), $"Couldn't finish: {announcement.ToLowerInvariant()}.");
     }
+
+    /// <summary>
+    /// I: brings the selected conversation back to the inbox (from archive, trash or spam) and unmutes it.
+    /// Mostly for search results. Then reloads the inbox so it shows up there.
+    /// </summary>
+    void MoveToInbox()
+    {
+        var thread = SelectedThread;
+        var account = Account;
+        if (thread is null || account is null || thread.AwaitingReply) return;
+        bool unmute = thread.Muted;
+        if (thread.InInbox && !unmute) { Say("Already in the inbox."); return; }
+        string done = thread.InInbox ? "Unmuted" : unmute ? "Moved to inbox and unmuted" : "Moved to inbox";
+        foreach (var copy in Copies(thread.Id)) { copy.InInbox = true; copy.Muted = false; copy.InTrash = copy.InSpam = false; }
+        RefreshSelectedItem(thread.Id);
+        Say(done);
+        _ = MoveToInboxAsync(account, thread, unmute, done);
+    }
+
+    async Task MoveToInboxAsync(Account account, MailThread thread, bool unmute, string done)
+    {
+        if (account.Gmail is null) return;
+        try
+        {
+            if (!await account.Gmail.MoveToInboxAsync(thread, unmute))
+                Say(done == "Unmuted" ? "Gmail wouldn't let Gmail Reader unmute it." : "It's in the inbox, but Gmail wouldn't let Gmail Reader unmute it.");
+        }
+        catch (Exception ex)
+        {
+            Say($"Couldn't move it to the inbox. {ex.Message}");
+        }
+        await RefreshAsync(account, announceNew: false, announceResult: false);
+    }
+
+    /// <summary>
+    /// Shift+E: archives every conversation loaded in the inbox from the selected sender, with one request to Gmail.
+    /// The sender is the selected message's in a conversation, otherwise the latest one from someone other than you.
+    /// </summary>
+    void ArchiveAllFromSender()
+    {
+        var account = Account;
+        if (account is null || SelectedThread is not { AwaitingReply: false } selected) return;
+        var sender = openThread is not null ? openThread.Messages[threadList.SelectedIndex].From : SenderOf(selected, account.Me);
+        if (sender.Email.Equals(account.Me.Email, StringComparison.OrdinalIgnoreCase)) { Say("That message is from you."); return; }
+
+        var matches = account.Threads.Where(t => !t.AwaitingReply && SenderOf(t, account.Me).Email.Equals(sender.Email, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (matches.Count == 0) { Say($"Nothing in the inbox from {sender.Name}."); return; }
+
+        var ids = matches.Select(t => t.Id).ToHashSet();
+        int index = Math.Max(0, account.Threads.FindIndex(t => ids.Contains(t.Id)));
+        account.Threads.RemoveAll(t => ids.Contains(t.Id));
+        if (openThread is not null && ids.Contains(openThread.Id)) ShowInbox(current, selectIndex: index);
+        else if (IsShowingInbox(account)) ShowInbox(current, selectIndex: index);
+        else RedrawInbox(account);
+        string what = $"{ItemText.Count(matches.Count, "conversation")} from {sender.Name}";
+        Say($"Archived {what}.");
+        Sync(account, g => g.ArchiveManyAsync(matches), $"Couldn't archive all {what}.");
+    }
+
+    /// <summary>Who a conversation is from: the latest message's sender who isn't you.</summary>
+    static Person SenderOf(MailThread thread, Person me) =>
+        thread.Messages.LastOrDefault(m => !m.From.Email.Equals(me.Email, StringComparison.OrdinalIgnoreCase))?.From ?? thread.Latest.From;
 
     void ToggleStar()
     {

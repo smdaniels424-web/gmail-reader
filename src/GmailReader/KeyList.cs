@@ -29,6 +29,8 @@ public static class KeyList
             new("Forward", "F"),
             new("Download all attachments", "D"),
             new("Archive, or remove an Awaiting reply reminder", "E"),
+            new("Archive everything loaded in the inbox from the same sender", "Shift+E"),
+            new("Move back to the inbox, and unmute if muted. Handy in search results", "I"),
             new("Move to trash", "Number sign, Shift+3"),
             new("Star or unstar", "S"),
             new("Mark read", "Shift+I"),
