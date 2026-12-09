@@ -53,8 +53,22 @@ public class ItemTextTests
                 },
             },
         };
-        Assert.Equal("Awaiting reply. To Dr. Patel, Mar 4, 2025, Appointment. Can I move my appointment?",
+        Assert.Equal("Awaiting reply. Appointment. Can I move my appointment? Mar 4, 2025, to Dr. Patel",
             ItemText.ForThread(thread, me));
+    }
+
+    [Fact]
+    public void DateAndRecipientsComeAfterTheMessage()
+    {
+        var me = new Person("Sarah", "me@example.com");
+        var jane = new Person("Jane Doe", "jane@example.com");
+        var first = new EmailMessage { From = me, To = new() { jane }, Date = new DateTime(2025, 3, 4), Body = "Lunch Friday?" };
+        var reply = new EmailMessage { From = jane, To = new() { me }, Date = new DateTime(2025, 3, 5), Body = "Friday works" };
+        var thread = new MailThread { Subject = "Lunch", Unread = true, Messages = new() { first, reply } };
+
+        Assert.Equal("Unread. Jane Doe, Lunch, 2 messages. Friday works. Mar 5, 2025", ItemText.ForThread(thread, me));
+        Assert.Equal("me. Lunch Friday? Mar 4, 2025, to Jane Doe", ItemText.ForMessage(first, me));
+        Assert.Equal("Jane Doe. Mar 5, 2025, to me", ItemText.ForMessage(new EmailMessage { From = jane, To = new() { me }, Date = new DateTime(2025, 3, 5), Body = "" }, me));
     }
 }
 

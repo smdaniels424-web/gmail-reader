@@ -27,6 +27,7 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 
 ## User preferences
 - Show exactly Gmail's Primary tab: query `in:inbox category:primary`. Never add Promotions or Social. Excluding category labels instead hides real Primary mail. The whole inbox is an opt-in checkbox per account.
+- List items put the date and recipients last, after the message (asked 2026-12-09): inbox "Jane Doe, Subject, 2 attachments, 4 messages. Message. Today 10:14 PM"; in a conversation "Jane Doe, 2 attachments. Message. Today 10:14 PM, to me". `Text/ItemText.cs`.
 - Attachments save straight to the regular Downloads folder.
 - Sent mail with no reply shows in the inbox as a one-message "Awaiting reply" thread.
 - Compose headings are Ctrl+Alt+1 to 5, with Ctrl+Alt+0 for normal text. Lists are Ctrl+Shift+8 and 7. Bold, italic and underline were dropped with the plain body. Whether to bring back bold and italic as marks is the user's call, still undecided (see "Open questions").

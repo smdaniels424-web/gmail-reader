@@ -2,7 +2,10 @@ using System.Text;
 
 namespace GmailReader.Text;
 
-/// <summary>Builds the single line of text NVDA speaks and brailles for each list item.</summary>
+/// <summary>
+/// Builds the single line of text NVDA speaks and brailles for each list item: who it's from and the subject,
+/// then the message, then the date and (for single messages and your own unanswered mail) who it went to.
+/// </summary>
 public static class ItemText
 {
     public static string ForThread(MailThread thread, Person me)
@@ -12,30 +15,37 @@ public static class ItemText
         if (thread.Unread) sb.Append("Unread. ");
         if (thread.AwaitingReply) sb.Append("Awaiting reply. ");
         if (thread.Starred) sb.Append("Starred. ");
-        if (thread.AwaitingReply) sb.Append("To ").Append(ShortRecipients(latest, me));
-        else sb.Append(NameOf(latest.From, me));
-        sb.Append(", ")
-          .Append(When(latest.Date)).Append(", ")
-          .Append(SubjectOrPlaceholder(thread.Subject));
+        if (!thread.AwaitingReply) sb.Append(NameOf(latest.From, me)).Append(", ");
+        sb.Append(SubjectOrPlaceholder(thread.Subject));
         if (thread.AttachmentCount > 0) sb.Append(", ").Append(Count(thread.AttachmentCount, "attachment"));
         if (thread.Messages.Count > 1) sb.Append(", ").Append(Count(thread.Messages.Count, "message"));
-        sb.Append(". ").Append(Preview(latest.Body));
-        return sb.ToString();
+        var end = When(latest.Date);
+        if (thread.AwaitingReply) end += ", to " + ShortRecipients(latest, me);
+        return WithBody(sb, latest.Body, end);
     }
-
-    static string Preview(string body) =>
-        BodyFormatter.OneLine(AppSettings.Current.HideQuotedText ? BodyFormatter.StripQuoted(body) : body);
 
     public static string ForMessage(EmailMessage message, Person me)
     {
         var sb = new StringBuilder();
-        sb.Append(NameOf(message.From, me)).Append(", ")
-          .Append(When(message.Date)).Append(", to ")
-          .Append(ShortRecipients(message, me));
+        sb.Append(NameOf(message.From, me));
         if (message.Attachments.Count > 0) sb.Append(", ").Append(Count(message.Attachments.Count, "attachment"));
-        sb.Append(". ").Append(Preview(message.Body));
+        return WithBody(sb, message.Body, $"{When(message.Date)}, to {ShortRecipients(message, me)}");
+    }
+
+    /// <summary>Adds the message preview, then <paramref name="end"/>, each as its own sentence.</summary>
+    static string WithBody(StringBuilder sb, string body, string end)
+    {
+        var preview = Preview(body);
+        if (preview.Length > 0) Sentence(sb).Append(preview);
+        Sentence(sb).Append(end);
         return sb.ToString();
     }
+
+    static StringBuilder Sentence(StringBuilder sb) =>
+        sb.Append(sb.Length > 0 && ".?!".Contains(sb[^1]) ? " " : ". ");
+
+    static string Preview(string body) =>
+        BodyFormatter.OneLine(AppSettings.Current.HideQuotedText ? BodyFormatter.StripQuoted(body) : body);
 
     public static string SubjectOrPlaceholder(string subject) =>
         string.IsNullOrWhiteSpace(subject) ? "(no subject)" : subject;
