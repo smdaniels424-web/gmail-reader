@@ -19,6 +19,7 @@ The homepage and privacy policy that Google requires are `index.html` and `priva
 | c | Compose |
 | r / a / f | Reply / reply all / forward (in the inbox: the latest message; in a conversation: the selected one) |
 | d | Download all attachments (the whole conversation in the inbox, or one message) |
+| p | Save a neatly laid out PDF in the download folder: the whole conversation in the inbox or search results, or the selected message in a conversation or the message window |
 | e | Archive, or remove a "Sent to" reminder (your sent messages nobody has answered yet) |
 | Shift+E | Archive every conversation loaded in the inbox from the same sender as the selected one |
 | i | Move back to the inbox (from archive, trash or spam) and unmute if muted. Handy in search results |
@@ -44,6 +45,7 @@ In the compose window:
 | Control+Shift+B | Show Bcc |
 | Control+Shift+8 / 7 | Bulleted / numbered list on or off for the line (or every selected line) |
 | Control+Alt+1 to 5, Control+Alt+0 | Heading 1 to 5, normal text |
+| Control+B / Control+I | Bold / italic on or off for the word at the cursor or the selection. With no word there, types the marks ready to fill |
 | Enter in a list item | Start the next item. Enter on an empty item ends the list |
 | Control+Backspace | Delete the word before the cursor |
 | Control+P | Proofread the whole message (and the subject of a new message) with Claude. Fixes go straight in; Control+Z in the body or subject undoes them |
@@ -58,6 +60,10 @@ The message body is a plain text box, the kind classic Notepad uses, because it'
 | `1. ` or `1) ` | Numbered list item (numbered from the first item's number) |
 
 The marks need the space after them, so "#hashtag" or "-5 degrees" stay ordinary text.
+
+Bold and italic are marks around words: `**bold**`, and `_italic_` or `*italic*`. A mark only counts when it touches a word on the inside and has a space, punctuation or the line's edge on the outside, so "5*3" and "my_report_final" stay as they are.
+
+Settings opens on a list of sections (Accounts, Checking for new mail, Inbox and lists, Downloads, Opening Gmail Reader, Hot keys). Enter opens one, Escape goes back to the list, and Escape again closes Settings.
 
 Proofreading runs through Claude Code on your Claude subscription, so Claude Code must be on the computer and signed in once (`claude auth login`). Gmail Reader uses the standalone install in `%USERPROFILE%\.local\bin` if there is one, otherwise the copy that comes with the Claude desktop app.
 

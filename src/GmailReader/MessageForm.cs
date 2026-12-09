@@ -66,6 +66,7 @@ public sealed class MessageForm : Form
         AddButton(buttons, "Reply &all", MailAction.ReplyAll);
         AddButton(buttons, "&Forward", MailAction.Forward);
         if (message.Attachments.Count > 0) AddButton(buttons, "&Download all attachments", MailAction.DownloadAttachments);
+        AddButton(buttons, "&Print to PDF", MailAction.Print);
         layout.Controls.Add(buttons);
         layout.SetColumnSpan(buttons, 2);
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -108,6 +109,7 @@ public sealed class MessageForm : Form
             'a' => MailAction.ReplyAll,
             'f' => MailAction.Forward,
             'd' => MailAction.DownloadAttachments,
+            'p' => MailAction.Print,
             _ => null,
         };
         if (action is { } a)

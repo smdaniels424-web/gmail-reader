@@ -67,4 +67,4 @@ public sealed class Account
     public int UnreadCount => Threads.Count(t => t.Unread);
 }
 
-public enum MailAction { Reply, ReplyAll, Forward, DownloadAttachments }
+public enum MailAction { Reply, ReplyAll, Forward, DownloadAttachments, Print }

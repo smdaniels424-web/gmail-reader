@@ -672,6 +672,7 @@ public sealed class MainForm : Form
             case 'a': PerformOnSelection(MailAction.ReplyAll); break;
             case 'f': PerformOnSelection(MailAction.Forward); break;
             case 'd': PerformOnSelection(MailAction.DownloadAttachments); break;
+            case 'p': PerformOnSelection(MailAction.Print); break;
             case 'e':
                 if (SelectedThread is { AwaitingReply: true } reminder)
                 {
@@ -736,6 +737,9 @@ public sealed class MainForm : Form
                 if (items.Count == 0) Say(source, wholeThread ? "No attachments in this thread." : "No attachments on this message.");
                 else _ = DownloadAsync(items, source);
                 break;
+            case MailAction.Print:
+                _ = PrintAsync(thread.Subject, wholeThread ? thread.Messages : new List<EmailMessage> { message }, wholeThread, source);
+                break;
         }
     }
 
@@ -762,6 +766,22 @@ public sealed class MainForm : Form
         catch (Exception ex)
         {
             Say(source, $"Download failed. {ex.Message}");
+        }
+    }
+
+    /// <summary>P: saves the whole conversation (in a list of conversations) or one message as a PDF in the download folder.</summary>
+    async Task PrintAsync(string subject, List<EmailMessage> messages, bool wholeThread, Control source)
+    {
+        Say(source, "Making PDF");
+        try
+        {
+            var folder = AppSettings.Current.DownloadFolder;
+            var path = await Task.Run(() => Printing.MailPdf.Save(folder, subject, messages, wholeThread));
+            Say(source, $"Saved {Path.GetFileName(path)} to {Path.GetFileName(Path.GetDirectoryName(path))}.");
+        }
+        catch (Exception ex)
+        {
+            Say(source, $"Couldn't make the PDF. {ex.Message}");
         }
     }
 

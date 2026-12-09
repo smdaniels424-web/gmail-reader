@@ -10,7 +10,8 @@ namespace GmailReader.Compose;
 /// search for the spot, and in testing with the Q40 routing there mostly did nothing.)
 /// Formatting is typed as visible marks at the start of a line, so it shows in braille while writing:
 /// "• ", "- " or "* " for a bullet, "1. " for a numbered item, "# " to "##### " for heading 1 to 5.
-/// They become real headings and lists when the email is sent.
+/// Bold and italic are marks around words: **bold**, and _italic_ or *italic*.
+/// They become real headings, lists, bold and italic when the email is sent.
 /// </summary>
 public sealed partial class PlainTextEditor : TextBox
 {
@@ -132,6 +133,99 @@ public sealed partial class PlainTextEditor : TextBox
         Announce?.Invoke(on ? "Numbered list" : "List off");
     }
 
+    // ---- Bold and italic ----
+
+    public const string BoldMark = "**", ItalicMark = "_";
+
+    public void ToggleBold() => ToggleInline(BoldMark, "Bold");
+    public void ToggleItalic() => ToggleInline(ItalicMark, "Italic");
+
+    /// <summary>
+    /// Wraps the selection, or the word at the caret, in <paramref name="mark"/>, or unwraps it if it's already
+    /// wrapped. With no word at the caret it types a pair of marks and puts the caret between them, ready to type.
+    /// Done with Paste, so one Control+Z undoes it.
+    /// </summary>
+    void ToggleInline(string mark, string name)
+    {
+        var text = Text;
+        int start = SelectionStart, end = start + SelectionLength;
+        if (SelectionLength > 0)
+        {
+            while (start < end && char.IsWhiteSpace(text[start])) start++;
+            while (end > start && char.IsWhiteSpace(text[end - 1])) end--;
+        }
+        else
+        {
+            while (start > 0 && IsWordChar(text[start - 1])) start--;
+            while (end < text.Length && IsWordChar(text[end])) end++;
+        }
+        int caret = SelectionStart;
+        bool hadSelection = SelectionLength > 0;
+
+        // Already wrapped? Look at the run of marks on each side of the words ("**_" and "_**" for bold italic):
+        // this mark is either the inner pair or the outer pair. A selection may also include the marks itself.
+        int leadStart = start, trailEnd = end;
+        while (leadStart > 0 && text[leadStart - 1] is '*' or '_') leadStart--;
+        while (trailEnd < text.Length && text[trailEnd] is '*' or '_') trailEnd++;
+        string lead = text[leadStart..start], trail = text[end..trailEnd];
+        string? keptLead = null, keptTrail = null;
+        if (lead.EndsWith(mark) && trail.StartsWith(mark)) (keptLead, keptTrail) = (lead[..^mark.Length], trail[mark.Length..]);
+        else if (lead.StartsWith(mark) && trail.EndsWith(mark)) (keptLead, keptTrail) = (lead[mark.Length..], trail[..^mark.Length]);
+        else if (end - start > 2 * mark.Length && text[start..end] is var s && s.StartsWith(mark) && s.EndsWith(mark))
+            (leadStart, trailEnd, keptLead, keptTrail, start, end) = (start, end, "", "", start + mark.Length, end - mark.Length);
+        if (keptLead is not null)
+        {
+            var words = text[start..end];
+            var replacement = keptLead + words + keptTrail;
+            Select(leadStart, trailEnd - leadStart);
+            Paste(replacement);
+            int wordsAt = leadStart + keptLead.Length;
+            if (hadSelection) Select(wordsAt, words.Length);
+            else Select(Math.Clamp(caret - (start - wordsAt), wordsAt, wordsAt + words.Length), 0);
+            Announce?.Invoke($"{name} off");
+            return;
+        }
+
+        if (start == end)
+        {
+            Select(caret, 0);
+            Paste(mark + mark);
+            Select(caret + mark.Length, 0);
+        }
+        else
+        {
+            var words = text[start..end];
+            Select(start, end - start);
+            Paste(mark + words + mark);
+            if (hadSelection) Select(start + mark.Length, words.Length);
+            else Select(caret + mark.Length, 0);
+        }
+        Announce?.Invoke(name);
+    }
+
+    static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || c is '\'' or '’';
+
+    // A mark counts only when it touches a word on the inside and has a space, punctuation or the line's edge
+    // outside, so "5*3", "2 * 3" and "my_report_final" stay plain. The lookbehinds see HTML-encoded text, where
+    // "&amp;" ends in ";", which is fine.
+    [GeneratedRegex(@"(?<![\w*])\*\*(?=\S)(.+?)(?<=\S)\*\*(?![\w*])")]
+    private static partial Regex BoldPattern();
+
+    [GeneratedRegex(@"(?<![\w*])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![\w*])")]
+    private static partial Regex StarItalicPattern();
+
+    [GeneratedRegex(@"(?<![\w_])_(?=[^\s_])(.+?)(?<=[^\s_])_(?![\w_])")]
+    private static partial Regex UnderscoreItalicPattern();
+
+    /// <summary>HTML for a line's words, with bold and italic marks turned into &lt;b&gt; and &lt;i&gt;.</summary>
+    public static string InlineHtml(string words)
+    {
+        var html = WebUtility.HtmlEncode(words);
+        html = BoldPattern().Replace(html, "<b>$1</b>");
+        html = StarItalicPattern().Replace(html, "<i>$1</i>");
+        return UnderscoreItalicPattern().Replace(html, "<i>$1</i>");
+    }
+
     /// <summary>Enter in a list item starts the next item; Enter on an empty item ends the list, as in Word.</summary>
     bool ContinueList()
     {
@@ -186,6 +280,8 @@ public sealed partial class PlainTextEditor : TextBox
             case Keys.Control | Keys.Alt | Keys.D4: SetHeading(4); return true;
             case Keys.Control | Keys.Alt | Keys.D5: SetHeading(5); return true;
             case Keys.Control | Keys.Back: DeleteWordBefore(); return true;
+            case Keys.Control | Keys.B: ToggleBold(); return true;
+            case Keys.Control | Keys.I: ToggleItalic(); return true; // a plain text box would type a tab
             // Text copied from web pages can have bare "\n" line breaks, which a plain text box doesn't show as new lines.
             case Keys.Control | Keys.V:
             case Keys.Shift | Keys.Insert:
@@ -256,7 +352,7 @@ public sealed partial class PlainTextEditor : TextBox
                 openList = listTag;
             }
 
-            var inner = WebUtility.HtmlEncode(words);
+            var inner = InlineHtml(words);
             switch (mark.Kind)
             {
                 case LineKind.Bullet:

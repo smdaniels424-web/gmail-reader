@@ -221,4 +221,77 @@ public class PlainTextEditorTests
     [InlineData("• Item", PlainTextEditor.LineKind.Bullet)]
     public void OnlyRealMarksCount(string line, PlainTextEditor.LineKind kind) =>
         Assert.Equal(kind, PlainTextEditor.MarkOf(line).Kind);
+
+    [Theory]
+    [InlineData("This is **very** good", "This is <b>very</b> good")]
+    [InlineData("Read _this_ and *that*.", "Read <i>this</i> and <i>that</i>.")]
+    [InlineData("**_Both_**, then ***three***", "<b><i>Both</i></b>, then <b><i>three</i></b>")]
+    [InlineData("5*3 and 2 * 3 and my_report_final.doc", "5*3 and 2 * 3 and my_report_final.doc")]
+    [InlineData("A lone ** or * or _ stays", "A lone ** or * or _ stays")]
+    [InlineData("Tom & **Jerry**", "Tom &amp; <b>Jerry</b>")]
+    public void BoldAndItalicMarksOnlyCountAroundWords(string words, string html) =>
+        Assert.Equal(html, PlainTextEditor.InlineHtml(words));
+
+    [Fact]
+    public void BulletStarIsNotItalic() =>
+        Assert.Equal("<div dir=\"ltr\"><ul><li>Milk <i>today</i></li></ul></div>", PlainTextEditor.Export("* Milk *today*").Html);
+
+    [Fact]
+    public void ControlBAndIWrapTheWordAtTheCaretAndUnwrapIt()
+    {
+        var (steps, said) = Session((e, said) =>
+        {
+            var steps = new List<string>();
+            Type(e, "Hello there friend");
+            e.Select(8, 0);                           // inside "there"
+            Press(e, Keys.Control | Keys.B);
+            steps.Add($"{e.Text}|{e.SelectionStart}");
+            Press(e, Keys.Control | Keys.I);
+            steps.Add($"{e.Text}|{e.SelectionStart}");
+            Press(e, Keys.Control | Keys.B);          // bold off, past the italic marks
+            steps.Add($"{e.Text}|{e.SelectionStart}");
+            Press(e, Keys.Control | Keys.I);          // italic off
+            steps.Add($"{e.Text}|{e.SelectionStart}");
+            return (steps, said);
+        });
+        Assert.Equal("Hello **there** friend|10", steps[0]);
+        Assert.Equal("Hello **_there_** friend|11", steps[1]);
+        Assert.Equal("Hello _there_ friend|9", steps[2]);
+        Assert.Equal("Hello there friend|8", steps[3]);
+        Assert.Equal(new[] { "Bold", "Italic", "Bold off", "Italic off" }, said);
+    }
+
+    [Fact]
+    public void SelectedWordsAreWrappedAndUnwrappedWithOneUndoEach()
+    {
+        var steps = Session((e, _) =>
+        {
+            var steps = new List<string>();
+            Type(e, "Please call me back");
+            e.Select(7, 12);                          // "call me back"
+            Press(e, Keys.Control | Keys.B);
+            steps.Add($"{e.Text}|{e.SelectedText}");
+            Press(e, Keys.Control | Keys.B);
+            steps.Add($"{e.Text}|{e.SelectedText}");
+            e.Undo();
+            steps.Add(e.Text);
+            return steps;
+        });
+        Assert.Equal("Please **call me back**|call me back", steps[0]);
+        Assert.Equal("Please call me back|call me back", steps[1]);
+        Assert.Equal("Please **call me back**", steps[2]);
+    }
+
+    [Fact]
+    public void WithNoWordTheMarksAreTypedReadyToFill()
+    {
+        var text = Session((e, _) =>
+        {
+            Type(e, "Note: ");
+            Press(e, Keys.Control | Keys.B);
+            Type(e, "urgent");
+            return e.Text;
+        });
+        Assert.Equal("Note: **urgent**", text);
+    }
 }

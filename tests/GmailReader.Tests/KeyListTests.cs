@@ -9,7 +9,7 @@ public class KeyListTests
         var groups = KeyList.Groups(AppHotkey.Default);
         Assert.True(groups.Sum(g => g.Items.Count) > 30, "with 30 keys or fewer, one plain list would do");
         Assert.All(groups, g => Assert.InRange(g.Items.Count, 1, 30));
-        Assert.Equal("Writing a message, 15 keys", groups.Single(g => g.Name == "Writing a message").ToString());
+        Assert.Equal("Writing a message, 17 keys", groups.Single(g => g.Name == "Writing a message").ToString());
         Assert.Contains(groups[0].Items, i => i.ToString() == "Settings: Control+Comma");
     }
 
@@ -33,13 +33,13 @@ public class KeyListTests
                 Application.DoEvents();
                 var lists = form.Controls.OfType<ListBox>().ToList();
                 var groups = lists.Single(l => l.Visible);
-                Assert.Equal("Inbox and conversations, 23 keys", groups.SelectedItem!.ToString());
+                Assert.Equal("Inbox and conversations, 24 keys", groups.SelectedItem!.ToString());
 
                 groups.SelectedIndex = 2;
                 form.OpenGroup();
                 var keys = lists.Single(l => l.Visible);
                 Assert.NotSame(groups, keys);
-                Assert.Equal("Writing a message, 15 keys", keys.AccessibleName);
+                Assert.Equal("Writing a message, 17 keys", keys.AccessibleName);
                 Assert.Equal("Send: Control+Enter", keys.SelectedItem!.ToString());
 
                 form.GoBack();

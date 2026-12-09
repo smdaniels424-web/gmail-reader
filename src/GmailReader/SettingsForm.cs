@@ -4,44 +4,60 @@ using GmailReader.Nvda;
 namespace GmailReader;
 
 /// <summary>
-/// Settings, kept small. First the linked accounts, with buttons to link, rename, remove and reorder them
-/// (the order sets which account is Ctrl+1, Ctrl+2 and so on) and whether each shows only the Primary tab.
-/// Then the download folder, how often to check for mail, reading options, the desktop shortcut's key,
-/// and a button that lists every hot key.
+/// Settings, in sections. It opens on a list of the sections; Enter opens one, Escape goes back to the list,
+/// and Escape on the list closes Settings. Sections: the linked accounts (link, rename, remove, reorder, which
+/// sets Ctrl+1, Ctrl+2 and so on, and Primary or whole inbox), checking for mail, the inbox and lists,
+/// downloads, opening Gmail Reader (the desktop shortcut's key), and the list of every hot key.
 /// </summary>
 public sealed class SettingsForm : Form
 {
+    /// <summary>One entry in the list of sections: a page of settings, or an action like the hot key list.</summary>
+    sealed class Section
+    {
+        public required string Name { get; init; }
+        public required string Description { get; init; }
+        public GroupBox? Page { get; init; }
+        public Action? Open { get; init; }
+        public override string ToString() => $"{Name}: {Description}";
+    }
+
     readonly List<LinkedAccount> accounts = AccountStore.Load();
     readonly AppSettings settings = AppSettings.Current;
+    readonly List<Section> sections = new();
+    readonly ListBox sectionList;
     readonly ListBox list;
     readonly CheckBox wholeInbox;
     readonly TextBox downloadFolder;
+    Section? openSection;
     bool busy;
     bool updatingCheckBox;
 
     public SettingsForm()
     {
-        Text = "Gmail Reader settings";
-        Size = new Size(760, 620);
+        Text = "Settings - Gmail Reader";
+        Size = new Size(760, 560);
         StartPosition = FormStartPosition.CenterParent;
         Font = new Font("Segoe UI", 11f);
         ShowInTaskbar = false;
         MinimizeBox = false;
         KeyPreview = true;
 
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(10), AutoScroll = true };
-        Controls.Add(layout);
-        void Add(Control c, SizeType size = SizeType.AutoSize, float height = 0)
+        sectionList = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false, AccessibleName = "Settings. Press Enter to open one" };
+        sectionList.KeyDown += (_, e) =>
         {
-            layout.Controls.Add(c);
-            layout.RowStyles.Add(new RowStyle(size, height));
-        }
+            if (e.KeyCode != Keys.Enter || e.Modifiers != Keys.None) return;
+            OpenSection();
+            e.Handled = e.SuppressKeyPress = true;
+        };
+        sectionList.DoubleClick += (_, _) => OpenSection();
+        Controls.Add(sectionList);
 
         // Accounts
-        Add(new Label { Text = "Linked accounts", AutoSize = true });
+        var accountsPage = AddSection("Accounts", "link, rename, remove and reorder your Gmail accounts, and choose Primary or the whole inbox");
+        accountsPage.Add(new Label { Text = "Linked accounts", AutoSize = true });
         list = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false, Height = 140, AccessibleName = "Linked accounts" };
         list.SelectedIndexChanged += (_, _) => UpdateAccountCheckBox();
-        Add(list, SizeType.Percent, 100);
+        accountsPage.Add(list, SizeType.Percent, 100);
 
         var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
         AddButton(buttons, "&Link Gmail account", LinkAccount);
@@ -49,33 +65,28 @@ public sealed class SettingsForm : Form
         AddButton(buttons, "Re&move", RemoveAccount);
         AddButton(buttons, "Move &up", () => MoveAccount(-1));
         AddButton(buttons, "Move do&wn", () => MoveAccount(1));
-        Add(buttons);
+        accountsPage.Add(buttons);
 
         wholeInbox = new CheckBox { AutoSize = true, Text = "Show this account's &whole inbox, including Promotions, Social and Updates (normally just Primary)" };
         wholeInbox.CheckedChanged += (_, _) => WholeInboxChanged();
-        Add(wholeInbox);
-
-        // Downloads
-        Add(new Label { Text = "Download attachments to", AutoSize = true, Padding = new Padding(0, 12, 0, 0) });
-        var folderRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
-        downloadFolder = new TextBox { ReadOnly = true, Width = 520, Text = settings.DownloadFolder, AccessibleName = "Download attachments to", BackColor = SystemColors.Window };
-        folderRow.Controls.Add(downloadFolder);
-        AddButton(folderRow, "C&hange folder", ChooseDownloadFolder);
-        Add(folderRow);
+        accountsPage.Add(wholeInbox);
 
         // Checking mail
+        var checkingPage = AddSection("Checking for new mail", "how often, and whether new mail is announced");
         var intervalRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
         intervalRow.Controls.Add(new Label { Text = "Check for new mail every", AutoSize = true, Padding = new Padding(0, 6, 4, 0) });
         var interval = new NumericUpDown { Minimum = 1, Maximum = 60, Value = Math.Clamp(settings.CheckEveryMinutes, 1, 60), Width = 70, AccessibleName = "Check for new mail every, minutes" };
         interval.ValueChanged += (_, _) => { settings.CheckEveryMinutes = (int)interval.Value; settings.Save(); };
         intervalRow.Controls.Add(interval);
         intervalRow.Controls.Add(new Label { Text = "minutes", AutoSize = true, Padding = new Padding(4, 6, 0, 0) });
-        Add(intervalRow);
+        checkingPage.Add(intervalRow);
 
         var announce = new CheckBox { AutoSize = true, Text = "Announce &new mail", Checked = settings.AnnounceNewMail };
         announce.CheckedChanged += (_, _) => { settings.AnnounceNewMail = announce.Checked; settings.Save(); };
-        Add(announce);
+        checkingPage.Add(announce);
 
+        // Inbox and lists
+        var listsPage = AddSection("Inbox and lists", "Sent to reminders, and hiding quoted replies");
         var awaitingRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
         var awaiting = new CheckBox { AutoSize = true, Text = "Show my &sent messages that haven't had a reply in the inbox, for", Checked = settings.ShowAwaitingReply };
         var awaitingDays = new NumericUpDown { Minimum = 1, Maximum = 90, Value = Math.Clamp(settings.AwaitingReplyDays, 1, 90), Width = 70, AccessibleName = "Days to show sent messages awaiting a reply" };
@@ -84,15 +95,25 @@ public sealed class SettingsForm : Form
         awaitingRow.Controls.Add(awaiting);
         awaitingRow.Controls.Add(awaitingDays);
         awaitingRow.Controls.Add(new Label { Text = "days", AutoSize = true, Padding = new Padding(4, 6, 0, 0) });
-        Add(awaitingRow);
+        listsPage.Add(awaitingRow);
 
         var hideQuoted = new CheckBox { AutoSize = true, Text = "In lists, hide &quoted replies and signatures", Checked = settings.HideQuotedText };
         hideQuoted.CheckedChanged += (_, _) => { settings.HideQuotedText = hideQuoted.Checked; settings.Save(); DisplayChanged = true; };
-        Add(hideQuoted);
+        listsPage.Add(hideQuoted);
+
+        // Downloads
+        var downloadsPage = AddSection("Downloads", "where attachments and PDFs are saved");
+        downloadsPage.Add(new Label { Text = "Save attachments and PDFs to", AutoSize = true });
+        var folderRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
+        downloadFolder = new TextBox { ReadOnly = true, Width = 520, Text = settings.DownloadFolder, AccessibleName = "Save attachments and PDFs to", BackColor = SystemColors.Window };
+        folderRow.Controls.Add(downloadFolder);
+        AddButton(folderRow, "C&hange folder", ChooseDownloadFolder);
+        downloadsPage.Add(folderRow);
 
         // Opening the app from anywhere: the desktop shortcut's key
-        var useHotkey = new CheckBox { AutoSize = true, Text = "Start Gmail Reader or bring it forward from any program with the desktop shortcut's hot&key", Checked = settings.OpenAppHotkey != Keys.None, Padding = new Padding(0, 12, 0, 0) };
-        Add(useHotkey);
+        var openingPage = AddSection("Opening Gmail Reader", "the key that starts it or brings it forward from any program");
+        var useHotkey = new CheckBox { AutoSize = true, Text = "Start Gmail Reader or bring it forward from any program with the desktop shortcut's hot&key", Checked = settings.OpenAppHotkey != Keys.None };
+        openingPage.Add(useHotkey);
         var hotkeyRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
         hotkeyRow.Controls.Add(new Label { Text = "Hotkey (press the keys you want)", AutoSize = true, Padding = new Padding(0, 6, 4, 0) });
         var hotkey = new HotkeyBox
@@ -103,7 +124,7 @@ public sealed class SettingsForm : Form
             AccessibleName = "Hotkey to open Gmail Reader. Press the keys you want",
         };
         hotkeyRow.Controls.Add(hotkey);
-        Add(hotkeyRow);
+        openingPage.Add(hotkeyRow);
         void SaveHotkey(bool announce)
         {
             settings.OpenAppHotkey = useHotkey.Checked ? hotkey.Keys : Keys.None;
@@ -115,13 +136,65 @@ public sealed class SettingsForm : Form
         hotkey.KeysChanged += () => SaveHotkey(announce: true);
         hotkey.Rejected += Say;
 
-        var close = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
-        AddButton(close, "Show &all hot keys", ShowKeyList);
-        AddButton(close, "&Close", Close);
-        Add(close);
+        // Not a page: Enter opens the hot key list straight away.
+        var keys = new Section { Name = "Hot keys", Description = "a list of every hot key, also F1 in the main window", Open = ShowKeyList };
+        sections.Add(keys);
+        sectionList.Items.Add(keys);
 
         FillList(0);
-        ActiveControl = list;
+        sectionList.SelectedIndex = 0;
+        ActiveControl = sectionList;
+    }
+
+    /// <summary>A page of settings, laid out top to bottom.</summary>
+    sealed class PageLayout(TableLayoutPanel layout)
+    {
+        public void Add(Control c, SizeType size = SizeType.AutoSize, float height = 0)
+        {
+            layout.Controls.Add(c);
+            layout.RowStyles.Add(new RowStyle(size, height));
+        }
+    }
+
+    /// <summary>
+    /// Adds a section to the list, with its page: a group box named after it, so NVDA says the section's name
+    /// when focus moves into it.
+    /// </summary>
+    PageLayout AddSection(string name, string description)
+    {
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(6), AutoScroll = true };
+        var page = new GroupBox { Text = name, Dock = DockStyle.Fill, Padding = new Padding(8), Visible = false };
+        page.Controls.Add(layout);
+        Controls.Add(page);
+        var section = new Section { Name = name, Description = description, Page = page };
+        sections.Add(section);
+        sectionList.Items.Add(section);
+        return new PageLayout(layout);
+    }
+
+    void OpenSection()
+    {
+        if (sectionList.SelectedIndex < 0) return;
+        var section = sections[sectionList.SelectedIndex];
+        if (section.Open is { } open) { open(); return; }
+        openSection = section;
+        Text = $"{section.Name} - Settings - Gmail Reader";
+        section.Page!.Visible = true;
+        sectionList.Visible = false;
+        // Focus the first control you could Tab to in the page.
+        section.Page.SelectNextControl(null, forward: true, tabStopOnly: true, nested: true, wrap: false);
+    }
+
+    void ShowSections()
+    {
+        if (openSection is null) return;
+        // Focus the list before hiding the page: hiding the focused control first moves focus within the page,
+        // and NVDA then reads that control after the list.
+        Text = "Settings - Gmail Reader";
+        sectionList.Visible = true;
+        sectionList.Focus();
+        openSection.Page!.Visible = false;
+        openSection = null;
     }
 
     public bool AccountsChanged { get; private set; }
@@ -186,7 +259,12 @@ public sealed class SettingsForm : Form
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
-        if (keyData == Keys.Escape && !busy) { Close(); return true; }
+        if (keyData == Keys.Escape && !busy)
+        {
+            if (openSection is not null) ShowSections();
+            else Close();
+            return true;
+        }
         return base.ProcessCmdKey(ref msg, keyData);
     }
 
