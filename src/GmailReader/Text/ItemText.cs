@@ -4,7 +4,8 @@ namespace GmailReader.Text;
 
 /// <summary>
 /// Builds the single line of text NVDA speaks and brailles for each list item: who it's from and the subject,
-/// then the message, then the date and (for single messages and your own unanswered mail) who it went to.
+/// then the message, then the date and (for single messages) who it went to. Your own unanswered sent mail
+/// starts "Sent to: " and the recipients instead of the sender.
 /// </summary>
 public static class ItemText
 {
@@ -13,16 +14,15 @@ public static class ItemText
         var latest = thread.Latest;
         var sb = new StringBuilder();
         if (thread.Unread) sb.Append("Unread. ");
-        if (thread.AwaitingReply) sb.Append("Awaiting reply. ");
         if (thread.Starred) sb.Append("Starred. ");
         if (thread.Muted) sb.Append("Muted. ");
-        if (!thread.AwaitingReply) sb.Append(NameOf(latest.From, me)).Append(", ");
+        // Your sent message with no reply yet: "Sent to: Dr. Patel, Appointment".
+        if (thread.AwaitingReply) sb.Append("Sent to: ").Append(ShortRecipients(latest, me)).Append(", ");
+        else sb.Append(NameOf(latest.From, me)).Append(", ");
         sb.Append(SubjectOrPlaceholder(thread.Subject));
         if (thread.AttachmentCount > 0) sb.Append(", ").Append(Count(thread.AttachmentCount, "attachment"));
         if (thread.Messages.Count > 1) sb.Append(", ").Append(Count(thread.Messages.Count, "message"));
-        var end = When(latest.Date);
-        if (thread.AwaitingReply) end += ", to " + ShortRecipients(latest, me);
-        return WithBody(sb, latest.Body, end);
+        return WithBody(sb, latest.Body, When(latest.Date));
     }
 
     public static string ForMessage(EmailMessage message, Person me)

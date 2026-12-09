@@ -53,7 +53,10 @@ public class ItemTextTests
                 },
             },
         };
-        Assert.Equal("Awaiting reply. Appointment. Can I move my appointment? Mar 4, 2025, to Dr. Patel",
+        Assert.Equal("Sent to: Dr. Patel, Appointment. Can I move my appointment? Mar 4, 2025",
+            ItemText.ForThread(thread, me));
+        thread.Messages[0].Attachments.Add(new AttachmentInfo("Referral.pdf"));
+        Assert.Equal("Sent to: Dr. Patel, Appointment, 1 attachment. Can I move my appointment? Mar 4, 2025",
             ItemText.ForThread(thread, me));
     }
 

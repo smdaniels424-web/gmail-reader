@@ -19,7 +19,7 @@ The homepage and privacy policy that Google requires are `index.html` and `priva
 | c | Compose |
 | r / a / f | Reply / reply all / forward (in the inbox: the latest message; in a conversation: the selected one) |
 | d | Download all attachments (the whole conversation in the inbox, or one message) |
-| e | Archive, or remove an "Awaiting reply" reminder (your sent messages nobody has answered yet) |
+| e | Archive, or remove a "Sent to" reminder (your sent messages nobody has answered yet) |
 | Shift+E | Archive every conversation loaded in the inbox from the same sender as the selected one |
 | i | Move back to the inbox (from archive, trash or spam) and unmute if muted. Handy in search results |
 | # | Move to trash |
