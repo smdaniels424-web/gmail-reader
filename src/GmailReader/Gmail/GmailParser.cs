@@ -56,6 +56,7 @@ public static class GmailParser
             Date = date,
             Body = BodyFormatter.RemoveInvisible(body),
             Attachments = attachments,
+            Links = LinkFinder.Find(html, plain),
             MessageIdHeader = Header(message, "Message-ID"),
             References = Header(message, "References"),
         };

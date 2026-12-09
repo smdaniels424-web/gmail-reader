@@ -29,6 +29,7 @@ public static class KeyList
             new("Forward", "F"),
             new("Download all attachments", "D"),
             new("Save the conversation as a PDF in Downloads. In a conversation, just the selected message", "P"),
+            new("List the links in the selected message, in a conversation. Enter opens one", "L"),
             new("Archive, or remove a Sent to reminder", "E"),
             new("Archive everything loaded in the inbox from the same sender", "Shift+E"),
             new("Move back to the inbox, and unmute if muted. Handy in search results", "I"),
@@ -52,6 +53,7 @@ public static class KeyList
             new("Download all attachments", "D"),
             new("Download one attachment", "Enter on it in the Attachments list"),
             new("Save the message as a PDF in Downloads", "P"),
+            new("List the message's links. Enter opens one", "L"),
             new("Close the message", "Escape"),
         }),
         new("Writing a message", new KeyItem[]

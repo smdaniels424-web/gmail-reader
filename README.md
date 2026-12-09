@@ -19,6 +19,7 @@ The homepage and privacy policy that Google requires are `index.html` and `priva
 | c | Compose |
 | r / a / f | Reply / reply all / forward (in the inbox: the latest message; in a conversation: the selected one) |
 | d | Download all attachments (the whole conversation in the inbox, or one message) |
+| l | In a conversation or the message window: a list of the links in the message, each read as its words then the site. Enter opens one, Escape closes the list. With no links, it just says so |
 | p | Save a neatly laid out PDF in the download folder: the whole conversation in the inbox or search results, or the selected message in a conversation or the message window |
 | e | Archive, or remove a "Sent to" reminder (your sent messages nobody has answered yet) |
 | Shift+E | Archive every conversation loaded in the inbox from the same sender as the selected one |

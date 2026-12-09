@@ -22,6 +22,7 @@ public sealed class EmailMessage
     public required DateTime Date { get; init; }
     public required string Body { get; init; }
     public List<AttachmentInfo> Attachments { get; init; } = new();
+    public List<Text.MailLink> Links { get; init; } = new();
 
     // Needed later so replies stay in the same Gmail thread.
     public string MessageIdHeader { get; init; } = "";
@@ -67,4 +68,4 @@ public sealed class Account
     public int UnreadCount => Threads.Count(t => t.Unread);
 }
 
-public enum MailAction { Reply, ReplyAll, Forward, DownloadAttachments, Print }
+public enum MailAction { Reply, ReplyAll, Forward, DownloadAttachments, Print, Links }

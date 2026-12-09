@@ -35,7 +35,7 @@ static class SampleData
                         Msg(personal, [jane], now.AddHours(-19), "Great, see you then. I'll book a table for two."),
                         Msg(jane, [personal], now.AddMinutes(-42), "Quick change: could we do 12:30 instead? My morning meeting runs late. I attached the menu in case you want to look ahead, and a photo of the new patio.\n\nThanks!\nJane\n\n--\nJane Doe\nSent from my phone", ["Menu.pdf", "Patio.jpg"])),
                     Thread("Photos from the lake trip",
-                        Msg(mike, [personal, jane, tom], now.AddHours(-30), "Hi all,\n\nHere are the photos from last weekend. The sunset ones came out really well. I put the rest in a shared album too.\n\nMike", ["Lake 1.jpg", "Lake 2.jpg", "Lake 3.jpg"])),
+                        Msg(mike, [personal, jane, tom], now.AddHours(-30), "Hi all,\n\nHere are the photos from last weekend. The sunset ones came out really well. I put the rest in a shared album too: https://photos.example.com/lake-trip\n\nThe cabin was www.example.org/cabins, if you want to book it next year.\n\nMike", ["Lake 1.jpg", "Lake 2.jpg", "Lake 3.jpg"])),
                     Thread("A long letter to test braille panning", unread: true,
                         Msg(priya, [personal], now.AddDays(-3),
                             "Dear Sarah,\n\nIt has been far too long since I last wrote properly, so this is going to be a long one. Grab a cup of tea.\n\n" +
@@ -113,5 +113,6 @@ static class SampleData
             Date = date,
             Body = body,
             Attachments = attachments?.Select(a => new AttachmentInfo(a)).ToList() ?? new(),
+            Links = Text.LinkFinder.FromText(body),
         };
 }

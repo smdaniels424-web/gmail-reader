@@ -110,6 +110,7 @@ public sealed class MessageForm : Form
             'f' => MailAction.Forward,
             'd' => MailAction.DownloadAttachments,
             'p' => MailAction.Print,
+            'l' => MailAction.Links,
             _ => null,
         };
         if (action is { } a)

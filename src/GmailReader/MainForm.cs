@@ -673,6 +673,7 @@ public sealed class MainForm : Form
             case 'f': PerformOnSelection(MailAction.Forward); break;
             case 'd': PerformOnSelection(MailAction.DownloadAttachments); break;
             case 'p': PerformOnSelection(MailAction.Print); break;
+            case 'l': if (openThread is not null) PerformOnSelection(MailAction.Links); break; // one message's links, so only in a conversation
             case 'e':
                 if (SelectedThread is { AwaitingReply: true } reminder)
                 {
@@ -739,6 +740,14 @@ public sealed class MainForm : Form
                 break;
             case MailAction.Print:
                 _ = PrintAsync(thread.Subject, wholeThread ? thread.Messages : new List<EmailMessage> { message }, wholeThread, source);
+                break;
+            case MailAction.Links:
+                if (message.Links.Count == 0) { Say(source, "No links in this message."); break; }
+                using (var form = new LinksForm(message.Links, message.From.Name))
+                {
+                    form.ShowDialog(owner);
+                    if (form.Opened is { } link) Say(source, $"Opening {link}");
+                }
                 break;
         }
     }
