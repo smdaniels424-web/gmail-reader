@@ -258,7 +258,7 @@ public class PlainTextEditorTests
         Assert.Equal("Hello **_there_** friend|11", steps[1]);
         Assert.Equal("Hello _there_ friend|9", steps[2]);
         Assert.Equal("Hello there friend|8", steps[3]);
-        Assert.Equal(new[] { "Bold: there", "Italic: there", "Bold off: there", "Italic off: there" }, said);
+        Assert.Equal(new[] { "Bold: there", "Italic: there", "Bold removed: there", "Italic removed: there" }, said);
     }
 
     [Fact]
@@ -325,5 +325,57 @@ public class PlainTextEditorTests
             return e.Text;
         });
         Assert.Equal("Note: **urgent**", text);
+    }
+
+    /// <summary>The 2026-12-10 report: Control+B, type, Control+B again took the marks away instead of ending the bold.</summary>
+    [Fact]
+    public void SecondControlBEndsTheBoldAndTypingGoesOnPlain()
+    {
+        var (text, said) = Session((e, said) =>
+        {
+            Type(e, "Make this ");
+            Press(e, Keys.Control | Keys.B);
+            Type(e, "very bold");
+            Press(e, Keys.Control | Keys.B);
+            Type(e, " and then ");
+            Press(e, Keys.Control | Keys.I);
+            Type(e, "slanted");
+            Press(e, Keys.Control | Keys.I);
+            Type(e, ".");
+            return (e.Text, said);
+        });
+        Assert.Equal("Make this **very bold** and then _slanted_.", text);
+        Assert.Equal(new[] { "Bold, type the words", "Bold off", "Italic, type the words", "Italic off" }, said);
+    }
+
+    [Fact]
+    public void EndingBoldInsideBoldItalicStepsPastBothMarks()
+    {
+        var text = Session((e, _) =>
+        {
+            Press(e, Keys.Control | Keys.B);
+            Press(e, Keys.Control | Keys.I);
+            Type(e, "Both");
+            Press(e, Keys.Control | Keys.I);          // italic ends, still bold
+            Type(e, " bold");
+            Press(e, Keys.Control | Keys.B);
+            Type(e, " plain");
+            return e.Text;
+        });
+        Assert.Equal("**_Both_ bold** plain", text);
+    }
+
+    [Fact]
+    public void ControlBTwiceWithNothingTypedTakesTheEmptyMarksAway()
+    {
+        var (text, said) = Session((e, said) =>
+        {
+            Type(e, "Hi ");
+            Press(e, Keys.Control | Keys.B);
+            Press(e, Keys.Control | Keys.B);
+            return (e.Text, said);
+        });
+        Assert.Equal("Hi ", text);
+        Assert.Equal("Bold removed", said.Last());
     }
 }

@@ -148,6 +148,11 @@ public sealed partial class PlainTextEditor : TextBox
     void ToggleInline(string mark, string name)
     {
         var text = Text;
+        if (SelectionLength == 0 && StepPastClosingMark(text, mark))
+        {
+            Announce?.Invoke($"{name} off");
+            return;
+        }
         int start = SelectionStart, end = start + SelectionLength;
         if (SelectionLength > 0)
         {
@@ -182,7 +187,7 @@ public sealed partial class PlainTextEditor : TextBox
             int wordsAt = leadStart + keptLead.Length;
             if (hadSelection) Select(wordsAt, words.Length);
             else Select(Math.Clamp(caret - (start - wordsAt), wordsAt, wordsAt + words.Length), 0);
-            Announce?.Invoke($"{name} off: {Spoken(words)}");
+            Announce?.Invoke(words.Length == 0 ? $"{name} removed" : $"{name} removed: {Spoken(words)}");
             return;
         }
 
@@ -210,6 +215,24 @@ public sealed partial class PlainTextEditor : TextBox
             // the end of a line with Shift+Down reaches into the next line, and NVDA only says "selected" for blank lines.)
             Announce?.Invoke($"{name}: {Spoken(words)}");
         }
+    }
+
+    /// <summary>
+    /// The second Control+B of "Control+B, type, Control+B": the caret is just before the closing mark, so it moves
+    /// past it and typing goes on in plain text. (Without this the second press took the marks away again.)
+    /// A closing mark has a word right before it, no word right after it, and an opening mark earlier in the line.
+    /// </summary>
+    bool StepPastClosingMark(string text, string mark)
+    {
+        int caret = SelectionStart, runEnd = caret;
+        while (runEnd < text.Length && text[runEnd] is '*' or '_') runEnd++;
+        var run = text[caret..runEnd];
+        if (!run.Contains(mark) || caret == 0 || char.IsWhiteSpace(text[caret - 1]) || text[caret - 1] is '*' or '_') return false;
+        if (runEnd < text.Length && IsWordChar(text[runEnd])) return false;
+        int lineStart = caret == 0 ? 0 : text.LastIndexOf('\n', caret - 1) + 1;
+        if (!text[lineStart..caret].Contains(mark)) return false;
+        Select(run.StartsWith(mark) ? caret + mark.Length : runEnd, 0);
+        return true;
     }
 
     /// <summary>The words as they're announced: on one line, and cut short if long.</summary>
