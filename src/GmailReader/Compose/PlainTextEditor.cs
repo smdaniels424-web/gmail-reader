@@ -182,15 +182,22 @@ public sealed partial class PlainTextEditor : TextBox
             int wordsAt = leadStart + keptLead.Length;
             if (hadSelection) Select(wordsAt, words.Length);
             else Select(Math.Clamp(caret - (start - wordsAt), wordsAt, wordsAt + words.Length), 0);
-            Announce?.Invoke($"{name} off");
+            Announce?.Invoke($"{name} off: {Spoken(words)}");
             return;
         }
 
+        if (start == end && hadSelection)
+        {
+            // Only line breaks or spaces are selected (Shift+Down from the end of a line onto a blank line).
+            Announce?.Invoke($"No words selected, so nothing was made {name.ToLowerInvariant()}");
+            return;
+        }
         if (start == end)
         {
             Select(caret, 0);
             Paste(mark + mark);
             Select(caret + mark.Length, 0);
+            Announce?.Invoke($"{name}, type the words");
         }
         else
         {
@@ -199,8 +206,17 @@ public sealed partial class PlainTextEditor : TextBox
             Paste(mark + words + mark);
             if (hadSelection) Select(start + mark.Length, words.Length);
             else Select(caret + mark.Length, 0);
+            // Say the words, so a selection that reached into the wrong line is heard straight away. (Selecting from
+            // the end of a line with Shift+Down reaches into the next line, and NVDA only says "selected" for blank lines.)
+            Announce?.Invoke($"{name}: {Spoken(words)}");
         }
-        Announce?.Invoke(name);
+    }
+
+    /// <summary>The words as they're announced: on one line, and cut short if long.</summary>
+    static string Spoken(string words)
+    {
+        var one = string.Join(' ', words.Split(new[] { '\r', '\n', ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries));
+        return one.Length <= 80 ? one : one[..77].TrimEnd() + "...";
     }
 
     static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || c is '\'' or '’';

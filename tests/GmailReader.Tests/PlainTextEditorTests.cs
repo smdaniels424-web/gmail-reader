@@ -258,7 +258,7 @@ public class PlainTextEditorTests
         Assert.Equal("Hello **_there_** friend|11", steps[1]);
         Assert.Equal("Hello _there_ friend|9", steps[2]);
         Assert.Equal("Hello there friend|8", steps[3]);
-        Assert.Equal(new[] { "Bold", "Italic", "Bold off", "Italic off" }, said);
+        Assert.Equal(new[] { "Bold: there", "Italic: there", "Bold off: there", "Italic off: there" }, said);
     }
 
     [Fact]
@@ -280,6 +280,38 @@ public class PlainTextEditorTests
         Assert.Equal("Please **call me back**|call me back", steps[0]);
         Assert.Equal("Please call me back|call me back", steps[1]);
         Assert.Equal("Please **call me back**", steps[2]);
+    }
+
+    /// <summary>
+    /// The 2026-12-09 report: selecting from the end of a line with Shift+Down reaches into the next line, so the
+    /// bold went there. The bold follows the selection; what changed is that the words are said, so it's heard.
+    /// </summary>
+    [Fact]
+    public void SaysTheWordsThatWereMadeBold()
+    {
+        var (text, said) = Session((e, said) =>
+        {
+            Type(e, "This is supposed to be bold.\n\nThis is supposed to be Italicised.");
+            e.Select(28, 38);                         // from the end of the first line to the end of the third
+            Press(e, Keys.Control | Keys.B);
+            return (e.Text, said);
+        });
+        Assert.Equal("This is supposed to be bold.\r\n\r\n**This is supposed to be Italicised.**", text);
+        Assert.Equal("Bold: This is supposed to be Italicised.", said.Single());
+    }
+
+    [Fact]
+    public void ASelectionOfOnlyLineBreaksChangesNothing()
+    {
+        var (text, said) = Session((e, said) =>
+        {
+            Type(e, "First line.\n\n\nNext line.");
+            e.Select(11, 6);                          // the three line breaks
+            Press(e, Keys.Control | Keys.I);
+            return (e.Text, said);
+        });
+        Assert.Equal("First line.\r\n\r\n\r\nNext line.", text);
+        Assert.Equal("No words selected, so nothing was made italic", said.Single());
     }
 
     [Fact]
