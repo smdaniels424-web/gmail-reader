@@ -124,37 +124,56 @@ public sealed class GmailAccount
     // ---- Reading ----
 
     /// <summary>
-    /// Loads one page of conversations matching a Gmail search, newest first, with full messages.
+    /// Loads one page of conversations matching a Gmail search, newest first like Gmail's own inbox, with full messages.
     /// Conversations that haven't changed since they were last downloaded come from memory,
     /// so checking for new mail costs very little of Gmail's per-minute allowance.
     /// </summary>
+    /// <remarks>
+    /// The order comes from Gmail's list of messages, which is sorted by each message's date. Gmail's list of
+    /// conversations isn't: a conversation that started weeks ago and got new replies today can sit far down it.
+    /// On 2026-12-09 one like that was 93rd there and 3rd in Gmail, so it never showed in the first 50.
+    /// </remarks>
     public async Task<ThreadPage> LoadThreadsAsync(string query, int maxThreads, string? pageToken, CancellationToken ct)
     {
         var gmail = await GetServiceAsync(ct);
-        var request = gmail.Users.Threads.List("me");
+        var request = gmail.Users.Messages.List("me");
         request.Q = query;
         request.MaxResults = maxThreads;
         request.PageToken = pageToken;
         var response = await request.ExecuteAsync(ct);
-        var summaries = response.Threads ?? new List<Google.Apis.Gmail.v1.Data.Thread>();
+        // Newest message first, so each conversation lands where its newest matching message is.
+        var ids = (response.Messages ?? new List<Message>()).Select(m => m.ThreadId).Distinct().ToList();
+
+        // Each conversation's change counter, to tell which ones in memory are still current. Gmail's conversation
+        // list has them in one request; anything not in it is simply downloaded again. Only for the first page,
+        // which is what checking for new mail loads every few minutes; later pages (Load more) are rare.
+        var historyIds = new Dictionary<string, ulong?>();
+        if (ids.Count > 0 && pageToken is null)
+        {
+            var summaries = gmail.Users.Threads.List("me");
+            summaries.Q = query;
+            summaries.MaxResults = 100;
+            foreach (var summary in (await summaries.ExecuteAsync(ct)).Threads ?? new List<Google.Apis.Gmail.v1.Data.Thread>())
+                historyIds[summary.Id] = summary.HistoryId;
+        }
 
         using var gate = new SemaphoreSlim(4);
-        var threads = await Task.WhenAll(summaries.Select(async summary =>
+        var threads = await Task.WhenAll(ids.Select(async id =>
         {
             lock (cache)
             {
-                if (cache.TryGetValue(summary.Id, out var cached) && cached.HistoryId == summary.HistoryId)
+                if (historyIds.TryGetValue(id, out var historyId) && cache.TryGetValue(id, out var cached) && cached.HistoryId == historyId)
                     return cached.Thread;
             }
             await gate.WaitAsync(ct);
             try
             {
-                var get = gmail.Users.Threads.Get("me", summary.Id);
+                var get = gmail.Users.Threads.Get("me", id);
                 get.Format = UsersResource.ThreadsResource.GetRequest.FormatEnum.Full;
                 var full = await get.ExecuteAsync(ct);
                 var thread = GmailParser.ToThread(full);
                 if (thread is not null)
-                    lock (cache) cache[summary.Id] = (full.HistoryId, thread);
+                    lock (cache) cache[id] = (full.HistoryId, thread);
                 return thread;
             }
             finally { gate.Release(); }

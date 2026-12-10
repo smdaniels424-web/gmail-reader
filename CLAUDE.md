@@ -71,6 +71,7 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 
 ## Code pointers
 - Inbox query: `Gmail/GmailAccount.cs` (`PrimaryInboxQuery`, `InboxQuery`).
+- Inbox order (fixed 2026-12-10): `LoadThreadsAsync` takes the order from `messages.list` (sorted by each message's date, like Gmail's inbox), not `threads.list`, which sorts a conversation by its first message: a Medical conversation from Nov 11 with replies on Dec 9 was 93rd there and never showed in the first 50. `threads.list` is still called once on the first page, only for change counters (historyId) so unchanged conversations come from memory. A page of 50 messages gives about 40 conversations.
 - Lists and hotkeys: `MainForm.cs`. Message detail: `MessageForm.cs`. Compose: `Compose/`. Proofreading: `Proofread/`.
 - Body editor: `Compose/PlainTextEditor.cs`. Read "Compose body" below before changing it.
 - Open-from-anywhere key: only the desktop shortcut's key now (`DesktopShortcut.cs`; `AppHotkey.cs` describes and checks it, default Control+Alt+Shift+G, set in Settings). The app no longer registers its own Windows hotkey: the user asked on 2026-12-09 to drop it. When the app is running, the shortcut starts a second copy, which asks the open one to come forward (`Program.cs`, `MainForm.WndProc`). Sample mode skips the single-instance check.
