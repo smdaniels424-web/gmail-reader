@@ -165,8 +165,7 @@ public sealed partial class ComposeForm : Form
         bool hasContent = body.TextLength > 0
             || draft.Attachments.Any(a => a.LocalPath is not null)
             || (draft.ThreadId is null && (toBox.Text.Trim().Length > 0 || subjectBox.Text.Trim().Length > 0));
-        if (hasContent && MessageBox.Show(this, "Discard this message?", "Discard", MessageBoxButtons.YesNo,
-                MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+        if (hasContent && !ConfirmDialog.Ask(this, "Discard draft?", "Discard this message?", "Yes, discard draft", "No, cancel"))
             return;
         Close();
     }
@@ -420,8 +419,8 @@ public sealed partial class ComposeForm : Form
             MessageBox.Show(this, "Add at least one recipient.", "Can't send", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
-        if (subjectBox.Text.Trim().Length == 0 && MessageBox.Show(this, "Send without a subject?", "No subject",
-                MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+        if (subjectBox.Text.Trim().Length == 0
+            && !ConfirmDialog.Ask(this, "No subject", "Send without a subject?", "Yes, send without subject", "No, add a subject"))
         {
             subjectBox.Focus();
             return;

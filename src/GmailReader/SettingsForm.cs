@@ -372,10 +372,10 @@ public sealed class SettingsForm : Form
     async void RemoveAccount()
     {
         if (busy || Selected is not { } account) return;
-        var answer = MessageBox.Show(this,
-            $"Remove {account.Name} ({account.Email})? Gmail Reader will sign out of it. Your mail stays in Gmail.",
-            "Remove account", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
-        if (answer != DialogResult.Yes) { list.Focus(); return; }
+        if (!ConfirmDialog.Ask(this, "Remove account",
+                $"Remove {account.Name} ({account.Email})? Gmail Reader will sign out of it. Your mail stays in Gmail.",
+                $"Yes, remove {account.Name}", "No, keep it"))
+        { list.Focus(); return; }
 
         busy = true;
         try
