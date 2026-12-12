@@ -332,13 +332,37 @@ public sealed partial class PlainTextEditor : TextBox
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (e.KeyCode == Keys.Enter && e.Modifiers == Keys.None && ContinueList())
+        if ((e.KeyCode == Keys.Enter && e.Modifiers == Keys.None && ContinueList())
+            || (e.KeyData == (Keys.Shift | Keys.Down) && SelectToEdge(down: true))
+            || (e.KeyData == (Keys.Shift | Keys.Up) && SelectToEdge(down: false)))
         {
             e.Handled = e.SuppressKeyPress = true;
             return;
         }
         base.OnKeyDown(e);
     }
+
+    /// <summary>
+    /// Shift+Down on the last line selects to the end of the text, and Shift+Up on the first line to the start, as in
+    /// Word. A plain text box does nothing there, so "Home, Shift+Down" couldn't select the last line.
+    /// The selection is assumed to grow from its start going down and from its end going up.
+    /// </summary>
+    bool SelectToEdge(bool down)
+    {
+        int start = SelectionStart, end = start + SelectionLength;
+        if (down ? GetLineFromCharIndex(end) != GetLineFromCharIndex(TextLength) || end == TextLength
+                 : GetLineFromCharIndex(start) != 0 || start == 0)
+            return false;
+        // EM_SETSEL keeps the caret at its second position, so the next Shift+arrow moves the right end.
+        SendMessage(Handle, EM_SETSEL, down ? start : end, down ? TextLength : 0);
+        ScrollToCaret();
+        return true;
+    }
+
+    const int EM_SETSEL = 0xB1;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern IntPtr SendMessage(IntPtr hWnd, int msg, nint wParam, nint lParam);
 
     // ---- Proofreading ----
 

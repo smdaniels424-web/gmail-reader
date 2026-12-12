@@ -99,6 +99,32 @@ public class PlainTextEditorTests
         Assert.Equal(new[] { "Bulleted list", "List ended" }, said);
     }
 
+    /// <summary>Shift+arrow through the editor's own key handling, then to the control if it didn't take it.</summary>
+    static void ShiftArrow(PlainTextEditor e, Keys arrow)
+    {
+        var args = new KeyEventArgs(Keys.Shift | arrow);
+        typeof(PlainTextEditor).GetMethod("OnKeyDown", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(e, new object[] { args });
+        Assert.True(args.SuppressKeyPress, $"Shift+{arrow} wasn't handled");
+    }
+
+    [Fact]
+    public void ShiftDownOnTheLastLineSelectsToTheEndAndShiftUpOnTheFirstToTheStart()
+    {
+        var (last, first) = Session((e, _) =>
+        {
+            Type(e, "First line.\nLast line.");
+            e.Select(e.Text.IndexOf("Last"), 0); // Home on the last line
+            ShiftArrow(e, Keys.Down);
+            var last = e.SelectedText;
+            e.Select(e.Text.IndexOf("line."), 0);
+            ShiftArrow(e, Keys.Up);
+            return (last, e.SelectedText);
+        });
+        Assert.Equal("Last line.", last);
+        Assert.Equal("First ", first);
+    }
+
     [Fact]
     public void NumberedListCountsUp()
     {
