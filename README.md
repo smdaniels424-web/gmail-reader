@@ -28,7 +28,7 @@ The homepage and privacy policy that Google requires are `index.html` and `priva
 | s | Star or unstar |
 | Shift+I / Shift+U | Mark read / unread |
 | / | Search (Gmail search terms work) |
-| F5 | Check for new mail |
+| Control+R or F5 | Check for new mail, as refresh in Chrome |
 | Control+comma | Settings |
 | F1 | A list of every hot key, in groups (also the "Show all hot keys" button in Settings). Enter opens a group, Escape or Backspace goes back |
 | Control+Alt+Shift+G, from any program | Start Gmail Reader, or bring it forward (change it or turn it off in Settings) |

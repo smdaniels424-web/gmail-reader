@@ -38,7 +38,7 @@ public static class KeyList
             new("Mark read", "Shift+I"),
             new("Mark unread", "Shift+U"),
             new("Search", "Slash"),
-            new("Check for new mail", "F5"),
+            new("Check for new mail", "Control+R, or F5"),
             new("Settings", "Control+Comma"),
             new("This list of hot keys", "F1"),
             shortcutKey == Keys.None

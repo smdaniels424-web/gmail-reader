@@ -224,7 +224,7 @@ public sealed class MainForm : Form
             : account.State switch
             {
                 LoadState.NotLoaded or LoadState.Loading => "Loading mail...",
-                LoadState.Failed => $"Couldn't load mail. {account.Error} Press F5 to try again.",
+                LoadState.Failed => $"Couldn't load mail. {account.Error} Press Control+R to try again.",
                 _ => "No conversations in this inbox.",
             };
         FillThreads(list, account?.Threads ?? new(), account?.Me, placeholder, selectIndex);
@@ -630,7 +630,7 @@ public sealed class MainForm : Form
         }
         if (keyData == (Keys.Control | Keys.Oemcomma)) { OpenSettings(); return true; }
         if (keyData == Keys.F1) { OpenKeyList(); return true; }
-        if (keyData == Keys.F5)
+        if (keyData is (Keys.Control | Keys.R) or Keys.F5) // as in Chrome
         {
             if (Account is { } account)
             {
