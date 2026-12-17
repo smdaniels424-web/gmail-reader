@@ -50,6 +50,7 @@ public static class GmailParser
         return new EmailMessage
         {
             Id = message.Id,
+            InInbox = HasLabel(message, "INBOX"),
             From = ParseAddresses(Header(message, "From")).FirstOrDefault() ?? new Person("(unknown sender)", ""),
             To = ParseAddresses(Header(message, "To")),
             Cc = ParseAddresses(Header(message, "Cc")),

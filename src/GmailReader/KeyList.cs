@@ -34,6 +34,7 @@ public static class KeyList
             new("Archive everything loaded in the inbox from the same sender", "Shift+E"),
             new("Move back to the inbox, and unmute if muted. Handy in search results", "I"),
             new("Move to trash", "Number sign, Shift+3"),
+            new("Undo the last archive, trash, star, read or unread, or move to the inbox. Press again to undo the one before", "Control+Z"),
             new("Star or unstar", "S"),
             new("Mark read", "Shift+I"),
             new("Mark unread", "Shift+U"),

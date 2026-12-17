@@ -24,6 +24,9 @@ public sealed class EmailMessage
     public List<AttachmentInfo> Attachments { get; init; } = new();
     public List<Text.MailLink> Links { get; init; } = new();
 
+    /// <summary>This message itself has Gmail's inbox label, so undoing an archive puts back just the right ones.</summary>
+    public bool InInbox { get; init; }
+
     // Needed later so replies stay in the same Gmail thread.
     public string MessageIdHeader { get; init; } = "";
     public string References { get; init; } = "";
@@ -64,6 +67,9 @@ public sealed class Account
     public string? Error { get; set; }
     /// <summary>Where the next page of older conversations starts, or null when everything is loaded.</summary>
     public string? NextPageToken { get; set; }
+
+    /// <summary>What Control+Z takes back, latest first.</summary>
+    public Stack<UndoStep> Undo { get; } = new();
 
     public int UnreadCount => Threads.Count(t => t.Unread);
 }

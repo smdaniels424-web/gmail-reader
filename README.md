@@ -25,6 +25,7 @@ The homepage and privacy policy that Google requires are `index.html` and `priva
 | Shift+E | Archive every conversation loaded in the inbox from the same sender as the selected one |
 | i | Move back to the inbox (from archive, trash or spam) and unmute if muted. Handy in search results |
 | # | Move to trash |
+| Control+Z | Undo the last action in this account: archive, trash, removing a reminder, star, read or unread, or moving to the inbox. The conversation goes back where it was and is selected. Press again to undo the one before. Actions are remembered until Gmail Reader closes |
 | s | Star or unstar |
 | Shift+I / Shift+U | Mark read / unread |
 | / | Search (Gmail search terms work) |

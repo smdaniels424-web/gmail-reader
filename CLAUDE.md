@@ -9,7 +9,8 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 - Wants tools as simple as possible: hotkeys, fixes applied automatically, Control+Z to undo, no review popups.
 - Keyboard focus is easy to lose across windows. When a step needs them in another program, check the screen yourself first, give one small step at a time, and tell them exactly what NVDA should say when they're in the right place.
 
-## Status (2026-12-14)
+## Status (2026-12-16)
+- 2026-12-16: Control+Z in the lists undoes the last action in that account (the user's request): E, reminder removal, Shift+E, number sign, S, Shift+I/U, I. Pressing again goes further back; kept in memory until the app closes (`Account.Undo`, `UndoStep.cs`, `MainForm.UndoLast`). The conversation goes back beside its old neighbours and is selected. An undo waits for the original change to reach Gmail, and later changes wait for the undo. Archive undo restores the inbox label only on messages that had it (`EmailMessage.InInbox`). Also fixed: I on a trashed conversation never took it out of the trash, because the flag was cleared before the request. Checked by `UndoTests` and `tools\undo.ps1` (real keys, sample mail). **Not yet tried against real Gmail or with NVDA's log.**
 - 2026-12-14: Control+R checks for new mail, as refresh in Chrome (the user's request); F5 still works. `MainForm.ProcessCmdKey`, `KeyList.cs`, README. Checked with real keys and NVDA in the inbox and in a conversation (no reply by mistake). Installed at 8:37 AM on 2026-12-14 and pushed; the app reopened on Personal. Money Tracker got the same key the same day.
 - 2026-12-11: the user couldn't select the last line with Home then Shift+Down (same in other apps; Shift+End worked here, per NVDA's log). A plain text box does nothing on Shift+Down on its last line. Now Shift+Down on the last line selects to the end and Shift+Up on the first line to the start, as in Word (`PlainTextEditor.SelectToEdge`; `tools\lastline.ps1` checks it with real keys). The user confirmed it works. The user wants the same fix in their other apps, from sessions in those project folders: `docs\last-line-selection-fix.md` explains it for that, and `%USERPROFILE%\.claude\CLAUDE.md` (read by every session) points to it. Keep both current.
 - 2026-12-11: yes/no questions use `ConfirmDialog` (buttons that say what they do, because braille shows only the focused button, not the question): discard ("Yes, discard draft" / "No, cancel"), send with no subject, remove account. "No" has focus; Escape, N or Y answer. Checked with NVDA's log. Use it for any new yes/no question instead of `MessageBox` YesNo. Installed at 10:14 PM on 2026-12-11 (58b7f87) and pushed; the app reopened on Personal. Not yet tried by the user.
@@ -70,7 +71,7 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 - `--sample` copies are safe to start directly: they use made-up data and save nothing.
 
 ## Build, test, push
-- The .NET 8 SDK is per-user at `%LOCALAPPDATA%\Microsoft\dotnet`.
+- The .NET 8 SDK is per-user at `%LOCALAPPDATA%\Microsoft\dotnet`. A session that runs outside the Claude app's package (2026-12-16) finds it at `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Local\Microsoft\dotnet` instead; set `DOTNET_ROOT` to that folder.
 - The user usually has the app open, which locks bin\Debug. Build and test elsewhere:
   `dotnet test tests\GmailReader.Tests --artifacts-path $env:TEMP\gmailreader-dev`
   Ask before closing the app to install a build to the normal location, then restart it through Explorer.

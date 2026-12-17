@@ -31,4 +31,9 @@ public static class DismissedThreads
     {
         if (Ids.Add(threadId)) File.WriteAllText(FilePath, JsonSerializer.Serialize(Ids));
     }
+
+    public static void Remove(string threadId)
+    {
+        if (Ids.Remove(threadId)) File.WriteAllText(FilePath, JsonSerializer.Serialize(Ids));
+    }
 }

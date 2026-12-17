@@ -37,6 +37,8 @@ public sealed class MainForm : Form
     SearchState? search;
     MailThread? openThread;
     bool loadingMore;
+    /// <summary>The latest undo on its way to Gmail. Later changes wait for it, so they can't arrive first.</summary>
+    Task lastUndo = Task.CompletedTask;
 
     public MainForm(bool sampleMode)
     {
@@ -258,7 +260,7 @@ public sealed class MainForm : Form
         if (thread.Unread)
         {
             SetUnreadEverywhere(thread.Id, false);
-            Sync(account, g => g.SetUnreadAsync(thread.Id, false), "Couldn't mark as read.");
+            _ = Sync(account, g => g.SetUnreadAsync(thread.Id, false), "Couldn't mark as read.");
         }
         openThread = thread;
         threadList.BeginUpdate();
@@ -577,14 +579,17 @@ public sealed class MainForm : Form
     }
 
     /// <summary>Sends a change to Gmail in the background; if it fails, says so and reloads.</summary>
-    async void Sync(Account account, Func<GmailAccount, Task> call, string failure)
+    Task Sync(Account account, Func<GmailAccount, Task> call, string failure) => SyncAfter(lastUndo, account, call, failure);
+
+    async Task SyncAfter(Task earlier, Account account, Func<GmailAccount, Task> call, string failure)
     {
         if (account.Gmail is null) return;
+        await earlier; // never fails: it's one of these, or done
         try { await call(account.Gmail); }
         catch (Exception ex)
         {
             Say($"{failure} {ex.Message}");
-            await RefreshAsync(account, announceNew: false, announceResult: false);
+            _ = RefreshAsync(account, announceNew: false, announceResult: false);
         }
     }
 
@@ -630,6 +635,7 @@ public sealed class MainForm : Form
         }
         if (keyData == (Keys.Control | Keys.Oemcomma)) { OpenSettings(); return true; }
         if (keyData == Keys.F1) { OpenKeyList(); return true; }
+        if (keyData == (Keys.Control | Keys.Z)) { UndoLast(); return true; }
         if (keyData is (Keys.Control | Keys.R) or Keys.F5) // as in Chrome
         {
             if (Account is { } account)
@@ -679,13 +685,16 @@ public sealed class MainForm : Form
                 {
                     // Sent mail isn't in Gmail's inbox, so there's nothing to archive; just stop showing it.
                     DismissedThreads.Add(reminder.Id);
-                    RemoveThread("Removed reminder", (_, _) => Task.CompletedTask);
+                    RemoveThread("Removed reminder", (_, _) => Task.CompletedTask,
+                        "Reminder put back", (_, _, _) => Task.CompletedTask, () => DismissedThreads.Remove(reminder.Id));
                 }
-                else RemoveThread("Archived", (g, id) => g.ArchiveAsync(id));
+                else RemoveThread("Archived", (g, id) => g.ArchiveAsync(id),
+                    "Archive undone", (g, thread, wasInInbox) => wasInInbox ? g.RestoreToInboxAsync(new[] { thread }) : Task.CompletedTask);
                 break;
             case 'E': ArchiveAllFromSender(); break;
             case 'i': MoveToInbox(); break;
-            case '#': RemoveThread("Moved to trash", (g, id) => g.TrashAsync(id)); break;
+            case '#': RemoveThread("Moved to trash", (g, id) => g.TrashAsync(id),
+                "Trash undone", (g, thread, wasInInbox) => g.UntrashAsync(thread, wasInInbox)); break;
             case 's': ToggleStar(); break;
             case 'I': SetUnread(false); break;
             case 'U': SetUnread(true); break;
@@ -794,19 +803,61 @@ public sealed class MainForm : Form
         }
     }
 
-    void RemoveThread(string announcement, Func<GmailAccount, string, Task> call)
+    /// <summary>
+    /// Control+Z: takes back the latest action in this account, then the one before it, and so on.
+    /// The conversation goes back where it was in the list and is selected.
+    /// </summary>
+    public void UndoLast()
+    {
+        if (atHome) { Say("Open an inbox first, then undo."); return; }
+        if (Account is not { } account || !account.Undo.TryPop(out var step)) { Say("Nothing to undo."); return; }
+        step.Restore();
+        Say(step.Done);
+        lastUndo = SyncAfter(Task.WhenAll(lastUndo, step.Sent), account, step.Call, "Couldn't undo that in Gmail.");
+    }
+
+    /// <summary>Redraws after an undo, with the conversation selected. An open conversation stays open.</summary>
+    void ShowUndone(Account account, string threadId)
+    {
+        if (openThread is not null) RedrawInbox(account);
+        else if (search is null) ShowInbox(current, threadId);
+        else
+        {
+            RedrawInbox(account);
+            ShowSearch(IndexFor(search.Threads, threadId) ?? Math.Max(searchList.SelectedIndex, 0));
+        }
+    }
+
+    void RemoveThread(string announcement, Func<GmailAccount, string, Task> call,
+        string undone, Func<GmailAccount, MailThread, bool, Task> undoCall, Action? undoAlso = null)
     {
         var thread = SelectedThread;
         var account = Account;
         if (thread is null || account is null) return;
         int index = Math.Max(0, ThreadSource.FindIndex(t => t.Id == thread.Id));
+
+        // For undo: where it was in the inbox and in the search results.
+        var from = search;
+        bool wasInInbox = Copies(thread.Id).Any(t => t.InInbox);
+        var inInbox = account.Threads.Find(t => t.Id == thread.Id);
+        var inSearch = from?.Threads.Find(t => t.Id == thread.Id);
+        var inboxBefore = account.Threads.Select(t => t.Id).ToList();
+        var searchBefore = from?.Threads.Select(t => t.Id).ToList();
+
         account.Threads.RemoveAll(t => t.Id == thread.Id);
         search?.Threads.RemoveAll(t => t.Id == thread.Id);
         openThread = null;
         if (search is not null) ShowSearch(index);
         else ShowInbox(current, selectIndex: index);
         Say(announcement);
-        Sync(account, g => call(g, thread.Id), $"Couldn't finish: {announcement.ToLowerInvariant()}.");
+        var sent = Sync(account, g => call(g, thread.Id), $"Couldn't finish: {announcement.ToLowerInvariant()}.");
+        account.Undo.Push(new UndoStep(undone, () =>
+        {
+            undoAlso?.Invoke();
+            if (inInbox is not null) UndoStep.PutBack(account.Threads, inboxBefore, inInbox);
+            if (inSearch is not null) UndoStep.PutBack(from!.Threads, searchBefore!, inSearch);
+            ShowUndone(account, thread.Id);
+        }, g => undoCall(g, thread, wasInInbox), sent));
     }
 
     /// <summary>
@@ -820,26 +871,40 @@ public sealed class MainForm : Form
         if (thread is null || account is null || thread.AwaitingReply) return;
         bool unmute = thread.Muted;
         if (thread.InInbox && !unmute) { Say("Already in the inbox."); return; }
+        var (wasInInbox, wasInTrash, wasInSpam) = (thread.InInbox, thread.InTrash, thread.InSpam);
         string done = thread.InInbox ? "Unmuted" : unmute ? "Moved to inbox and unmuted" : "Moved to inbox";
         foreach (var copy in Copies(thread.Id)) { copy.InInbox = true; copy.Muted = false; copy.InTrash = copy.InSpam = false; }
         RefreshSelectedItem(thread.Id);
         Say(done);
-        _ = MoveToInboxAsync(account, thread, unmute, done);
+        // The request needs to know it was in the trash, which the line above just cleared.
+        var sent = MoveToInboxAsync(account, thread, wasInTrash, unmute, done);
+        account.Undo.Push(new UndoStep(wasInInbox ? "Muted again" : "Move to inbox undone", () =>
+        {
+            if (!wasInInbox) account.Threads.RemoveAll(t => t.Id == thread.Id);
+            foreach (var copy in Copies(thread.Id))
+                (copy.InInbox, copy.Muted, copy.InTrash, copy.InSpam) = (wasInInbox, unmute, wasInTrash, wasInSpam);
+            ShowUndone(account, thread.Id);
+        }, async g =>
+        {
+            await g.UndoMoveToInboxAsync(thread.Id, wasInInbox, unmute, wasInTrash, wasInSpam);
+            _ = RefreshAsync(account, announceNew: false, announceResult: false);
+        }, sent));
     }
 
-    async Task MoveToInboxAsync(Account account, MailThread thread, bool unmute, string done)
+    async Task MoveToInboxAsync(Account account, MailThread thread, bool wasInTrash, bool unmute, string done)
     {
         if (account.Gmail is null) return;
+        await lastUndo;
         try
         {
-            if (!await account.Gmail.MoveToInboxAsync(thread, unmute))
+            if (!await account.Gmail.MoveToInboxAsync(thread.Id, wasInTrash, unmute))
                 Say(done == "Unmuted" ? "Gmail wouldn't let Gmail Reader unmute it." : "It's in the inbox, but Gmail wouldn't let Gmail Reader unmute it.");
         }
         catch (Exception ex)
         {
             Say($"Couldn't move it to the inbox. {ex.Message}");
         }
-        await RefreshAsync(account, announceNew: false, announceResult: false);
+        _ = RefreshAsync(account, announceNew: false, announceResult: false);
     }
 
     /// <summary>
@@ -858,13 +923,19 @@ public sealed class MainForm : Form
 
         var ids = matches.Select(t => t.Id).ToHashSet();
         int index = Math.Max(0, account.Threads.FindIndex(t => ids.Contains(t.Id)));
+        var before = account.Threads.Select(t => t.Id).ToList();
         account.Threads.RemoveAll(t => ids.Contains(t.Id));
         if (openThread is not null && ids.Contains(openThread.Id)) ShowInbox(current, selectIndex: index);
         else if (IsShowingInbox(account)) ShowInbox(current, selectIndex: index);
         else RedrawInbox(account);
         string what = $"{ItemText.Count(matches.Count, "conversation")} from {sender.Name}";
         Say($"Archived {what}.");
-        Sync(account, g => g.ArchiveManyAsync(matches), $"Couldn't archive all {what}.");
+        var sent = Sync(account, g => g.ArchiveManyAsync(matches), $"Couldn't archive all {what}.");
+        account.Undo.Push(new UndoStep($"Archive undone, {what}", () =>
+        {
+            foreach (var thread in matches) UndoStep.PutBack(account.Threads, before, thread);
+            ShowUndone(account, matches[0].Id);
+        }, g => g.RestoreToInboxAsync(matches), sent));
     }
 
     /// <summary>Who a conversation is from: the latest message's sender who isn't you.</summary>
@@ -880,7 +951,12 @@ public sealed class MainForm : Form
         foreach (var copy in Copies(thread.Id)) copy.Starred = starred;
         RefreshSelectedItem(thread.Id);
         Say(starred ? "Starred" : "Unstarred");
-        Sync(account, g => g.SetStarredAsync(thread.Id, starred), "Couldn't change the star.");
+        var sent = Sync(account, g => g.SetStarredAsync(thread.Id, starred), "Couldn't change the star.");
+        account.Undo.Push(new UndoStep(starred ? "Star undone" : "Starred again", () =>
+        {
+            foreach (var copy in Copies(thread.Id)) copy.Starred = !starred;
+            ShowUndone(account, thread.Id);
+        }, g => g.SetStarredAsync(thread.Id, !starred), sent));
     }
 
     void SetUnread(bool unread)
@@ -888,10 +964,17 @@ public sealed class MainForm : Form
         var thread = SelectedThread;
         var account = Account;
         if (thread is null || account is null) return;
+        bool changed = thread.Unread != unread;
         SetUnreadEverywhere(thread.Id, unread);
         RefreshSelectedItem(thread.Id);
         Say(unread ? "Marked unread" : "Marked read");
-        Sync(account, g => g.SetUnreadAsync(thread.Id, unread), "Couldn't change read status.");
+        var sent = Sync(account, g => g.SetUnreadAsync(thread.Id, unread), "Couldn't change read status.");
+        if (!changed) return;
+        account.Undo.Push(new UndoStep(unread ? "Marked read again" : "Marked unread again", () =>
+        {
+            SetUnreadEverywhere(thread.Id, !unread);
+            ShowUndone(account, thread.Id);
+        }, g => g.SetUnreadAsync(thread.Id, !unread), sent));
     }
 
     /// <summary>The same conversation can be loaded twice, once in the inbox and once in search results.</summary>
