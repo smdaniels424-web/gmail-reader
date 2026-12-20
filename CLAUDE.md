@@ -62,8 +62,8 @@ An accessible multi-account Gmail client for Windows, built for a user who reads
 
 ## Where the app's data lives (Claude app sandbox trap)
 - This whole section is about sessions in the Claude app. A Claude Code Reader session runs outside the package, so there the folders are the real ones and the app can be started directly (see "Running in Claude Code Reader" in `%USERPROFILE%\.claude\CLAUDE.md`).
-- Data is in the real `%APPDATA%\GmailReader`: accounts.json, client_secret.json (never commit it), DPAPI-encrypted tokens, contacts.bin, dismissed.json, settings.json.
-- Programs Claude starts, from the PowerShell tool or a Terminal tab, even with Start-Process, run inside the Claude app's package. Their `%APPDATA%` reads and writes go to `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming`, and the sandbox's own view of `%APPDATA%\GmailReader` shows that copy, not the real one.
+- Data is in the real `%USERPROFILE%\SarahAppData\Gmail Reader`: accounts.json, client_secret.json (never commit it), DPAPI-encrypted tokens, contacts.bin, dismissed.json, settings.json.
+- Programs Claude starts, from the PowerShell tool or a Terminal tab, even with Start-Process, run inside the Claude app's package. Their `%APPDATA%` reads and writes go to `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming`, and the sandbox's own view of `%USERPROFILE%\SarahAppData\Gmail Reader` shows that copy, not the real one.
 - Until 2026-12-07 Gmail Reader had only ever been started that way, so all its data lived in the package folder. When the user started it from the desktop shortcut it found no accounts. The data was copied to the real folder without overwriting anything. The old copy is still in the package folder, including its older settings.json, which wasn't copied because a fresh one already existed.
 - **Rule: never start the real app (without `--sample`) directly** with Start-Process, `&`, or a command in a Terminal tab. Start it through Explorer instead: `explorer.exe <path to exe>`. A copy started directly has two bad effects:
   - Anything done in it (linking accounts, sign-in tokens, contacts, settings) is saved to the package folder, where the user's own copy can't see it. This is the main thing that went wrong: the accounts were linked in copies earlier sessions started, so the data never reached the real folder, and even a correctly started copy showed "No Gmail accounts linked" until the data was copied over.
@@ -131,3 +131,8 @@ The user's complaint with the RichTextBox body: NVDA doesn't read headings or bu
   - The user asked for the original text box back. Don't retry WebView2 without a clear plan, and have the user test a small prototype before replacing the editor again.
 - The RichTextBox was then replaced by the plain TextBox (see "Compose body"), mainly because braille routing failed in it.
 - The user wants to stay in focus mode always, with a plain box like Word. No browse mode.
+
+## Data folder (2026-12-20)
+- All of the user's apps keep their data in `%USERPROFILE%\SarahAppData\<App Name>` (the `SarahAppData` property in `AppPaths`/`AppSettings`; the `SARAHAPPDATA` environment variable overrides it). Google Drive for desktop and File History back that folder up, and it's what a new PC gets back. Plan: `C:\Users\Sarah\Documents\pcsetup`.
+- Sign-ins saved there with DPAPI only open on this PC; on a new PC the app asks for them again. Things that belong to one PC stay out of SarahAppData, in `%LOCALAPPDATA%`: WebView2 profiles, caches, logs, recordings in progress.
+- The old folders were copied (not moved) on 2026-12-20 and are kept until the user agrees to delete them. Don't write to them.
