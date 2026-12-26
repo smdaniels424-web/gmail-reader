@@ -12,7 +12,7 @@ namespace GmailReader;
 /// reached with Escape from an inbox). Switching lists moves focus, so NVDA announces the
 /// list name ("Work inbox, 3 unread") followed by the selected item.
 /// </summary>
-public sealed class MainForm : Form
+public sealed partial class MainForm : Form
 {
     const int PageSize = 50;
 
@@ -47,6 +47,7 @@ public sealed class MainForm : Form
         Size = new Size(1000, 650);
         StartPosition = FormStartPosition.CenterScreen;
 
+        windowMenu = CreateWindowMenu();
         threadList = CreateList();
         searchList = CreateList();
         homeList = CreateHomeList();
@@ -54,9 +55,10 @@ public sealed class MainForm : Form
 
         checkTimer.Tick += (_, _) =>
         {
-            foreach (var account in accounts) _ = RefreshAsync(account, announceNew: AppSettings.Current.AnnounceNewMail, announceResult: false);
+            foreach (var account in accounts) _ = RefreshAsync(account, announceNew: AppSettings.Current.AnnounceNewMail && Visible, announceResult: false);
         };
         ApplyCheckInterval();
+        if (!sampleMode) SetUpTray();
 
         Shown += (_, _) =>
         {
@@ -76,17 +78,27 @@ public sealed class MainForm : Form
             BringToFront();
             return;
         }
+        // "GmailReader.exe --quit": Alt+F4 would only hide the window.
+        if (m.Msg == Program.QuitMessage && !sampleMode)
+        {
+            BeginInvoke(Quit);
+            return;
+        }
         base.WndProc(ref m);
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr hWnd);
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
 
-    /// <summary>Restores the window and focuses it, or the compose or settings window open on top of it.</summary>
+    /// <summary>Shows the window again if it was hidden, restores it and focuses it, or the compose or settings window open on top of it.</summary>
     new void BringToFront()
     {
         if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
-        Show();
+        if (!Visible)
+        {
+            Show();
+            ActiveList.Focus(); // a list that came up while the window was hidden couldn't take focus then
+        }
         var target = GetLastActivePopup(Handle);
         SetForegroundWindow(target == IntPtr.Zero ? Handle : target);
     }
@@ -168,6 +180,7 @@ public sealed class MainForm : Form
         list.KeyDown += List_KeyDown;
         list.KeyPress += List_KeyPress;
         list.DoubleClick += (_, _) => OpenSelected();
+        list.ContextMenuStrip = windowMenu;
         Controls.Add(list);
         return list;
     }
@@ -190,11 +203,11 @@ public sealed class MainForm : Form
             e.Handled = e.SuppressKeyPress = true;
         };
         list.DoubleClick += (_, _) => OpenHomeItem();
+        list.ContextMenuStrip = windowMenu;
         Controls.Add(list);
         return list;
     }
 
-    void Say(string text) => Say(ActiveList, text);
     static void Say(Control source, string text) => Announcer.Say(source, text);
 
     // ---- Views ----

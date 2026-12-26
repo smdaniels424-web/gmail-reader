@@ -159,15 +159,18 @@ public sealed partial class ComposeForm : Form
         else { toBox.Focus(); Say("Bcc hidden"); }
     }
 
+    /// <summary>Escape and Alt+F4 both close, and closing asks first if anything would be lost.</summary>
     void ConfirmDiscard()
     {
-        if (sending) return;
+        if (!sending) Close();
+    }
+
+    bool MayDiscard()
+    {
         bool hasContent = body.TextLength > 0
             || draft.Attachments.Any(a => a.LocalPath is not null)
             || (draft.ThreadId is null && (toBox.Text.Trim().Length > 0 || subjectBox.Text.Trim().Length > 0));
-        if (hasContent && !ConfirmDialog.Ask(this, "Discard draft?", "Discard this message?", "Yes, discard draft", "No, cancel"))
-            return;
-        Close();
+        return !hasContent || ConfirmDialog.Ask(this, "Discard draft?", "Discard this message?", "Yes, discard draft", "No, cancel");
     }
 
     // ---- Recipient suggestions ----
@@ -487,6 +490,7 @@ public sealed partial class ComposeForm : Form
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         if (sending) e.Cancel = true;
+        else if (!Sent && e.CloseReason == CloseReason.UserClosing && !MayDiscard()) e.Cancel = true;
         base.OnFormClosing(e);
     }
 }

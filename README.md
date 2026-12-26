@@ -32,9 +32,13 @@ The homepage and privacy policy that Google requires are `index.html` and `priva
 | Control+R or F5 | Check for new mail, as refresh in Chrome |
 | Control+comma | Settings |
 | F1 | A list of every hot key, in groups (also the "Show all hot keys" button in Settings). Enter opens a group, Escape or Backspace goes back |
+| Alt+F4 | Close the window. Gmail Reader keeps running and checking for new mail |
+| Shift+F10 | A menu with "Hide the window" and "Quit Gmail Reader" |
 | Control+Alt+Shift+G, from any program | Start Gmail Reader, or bring it forward (change it or turn it off in Settings) |
 
 The first time it runs, Gmail Reader puts a "Gmail Reader" shortcut on the desktop, and the key above is that shortcut's key. Only one copy runs at a time; starting it again, from the shortcut or its key, brings the open one to the front.
+
+Alt+F4 only closes the window: it's gone from Alt+Tab, but Gmail Reader keeps running in the system tray and quietly checks for new mail, so it's there when you come back. NVDA says "Still running. Control+Alt+Shift+G opens it." That key, or Enter on "Gmail Reader" in the system tray, brings the window back on the inbox. To quit for real, choose "Quit Gmail Reader" in the Shift+F10 menu or the tray icon's menu. `GmailReader.exe --quit` does the same from a command line.
 
 Gmail lets each account make only so many requests a minute. If it says to slow down while you're sending, Gmail Reader says so, waits a minute and sends again by itself, up to three tries. Escape stops the wait and leaves the message open.
 
@@ -51,7 +55,7 @@ In the compose window:
 | Enter in a list item | Start the next item. Enter on an empty item ends the list |
 | Control+Backspace | Delete the word before the cursor |
 | Control+P | Proofread the whole message (and the subject of a new message) with Claude. Fixes go straight in; Control+Z in the body or subject undoes them |
-| Escape | Discard, or stop waiting to send again |
+| Escape or Alt+F4 | Discard (asks first), or stop waiting to send again |
 
 The message body is a plain text box, the kind classic Notepad uses, because it's the most reliable kind for braille: cursor routing lands where you press. Formatting is a visible mark at the start of a line, so you can read it in braille and type it yourself instead of using the keys:
 

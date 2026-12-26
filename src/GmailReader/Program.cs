@@ -7,6 +7,9 @@ static class Program
     /// <summary>Sent by a second copy of the app to tell the running one to come to the front.</summary>
     public static readonly int ShowMessage = RegisterWindowMessage("GmailReader.Show");
 
+    /// <summary>Sent by "GmailReader.exe --quit" (before installing a new build) to end the running copy, which Alt+F4 only hides.</summary>
+    public static readonly int QuitMessage = RegisterWindowMessage("GmailReader.Quit");
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int RegisterWindowMessage(string name);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int processId);
@@ -14,6 +17,8 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        if (args.Contains("--quit")) { PostMessage((IntPtr)0xFFFF, QuitMessage, IntPtr.Zero, IntPtr.Zero); return; }
+
         // "--sample" opens the made-up accounts used for accessibility testing.
         bool sample = args.Contains("--sample");
 

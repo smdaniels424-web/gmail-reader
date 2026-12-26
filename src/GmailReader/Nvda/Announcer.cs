@@ -5,8 +5,8 @@ namespace GmailReader.Nvda;
 
 /// <summary>
 /// Sends short status messages ("Archived", "Sent") to the screen reader.
-/// Uses NVDA's controller client DLL when it sits next to the exe (speech and braille),
-/// otherwise falls back to a standard UI Automation notification.
+/// With the window showing, that's a standard UI Automation notification, which NVDA says in order with the list lines.
+/// NVDA ignores those from a hidden window, so then it uses NVDA's controller client DLL (speech and braille).
 /// </summary>
 public static class Announcer
 {
@@ -19,7 +19,7 @@ public static class Announcer
 
     public static void Say(Control source, string text)
     {
-        if (!controllerUnavailable)
+        if (!controllerUnavailable && source.FindForm() is not { Visible: true })
         {
             try
             {

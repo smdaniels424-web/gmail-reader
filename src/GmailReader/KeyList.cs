@@ -42,6 +42,8 @@ public static class KeyList
             new("Check for new mail", "Control+R, or F5"),
             new("Settings", "Control+Comma"),
             new("This list of hot keys", "F1"),
+            new("Close the window. Gmail Reader keeps running and checking for new mail", "Alt+F4"),
+            new("Quit Gmail Reader", "In the Shift+F10 menu"),
             shortcutKey == Keys.None
                 ? new("Start Gmail Reader or bring it forward, from any program", "Off. Turn it on in Settings")
                 : new("Start Gmail Reader or bring it forward, from any program", $"{AppHotkey.Describe(shortcutKey)}, the desktop shortcut's key. Change it in Settings"),
@@ -75,7 +77,7 @@ public static class KeyList
             new("Move into recipient suggestions", "Down Arrow in To, Cc or Bcc"),
             new("Pick a suggestion", "Enter or Tab"),
             new("Remove an attachment", "Delete in the Attachments list"),
-            new("Discard the message, or stop waiting to send again", "Escape"),
+            new("Discard the message, or stop waiting to send again", "Escape or Alt+F4"),
         }),
     };
 }
